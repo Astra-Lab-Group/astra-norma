@@ -63,18 +63,43 @@ def undeclared_context(vocabulary: list[str]) -> str:
     return "\n".join(lines)
 
 
+def empty_scopes(scopes: list[str]) -> list[str]:
+    """Declared scopes that contributed no rules of their own.
+
+    A scope is empty when the renderer produced no section for it. Descendants
+    are never pulled, so a parent node declared while every rule lives under its
+    children is empty too — and that is the case worth naming, because the
+    declaration looks like it took effect and did nothing.
+    """
+    rendered = norma_hook.call("render", *scopes)
+    if rendered.returncode != 0:
+        return []
+    sections = {
+        line.split(":", 1)[1].strip()
+        for line in rendered.stdout.splitlines()
+        if line.startswith("## Scope:")
+    }
+    return [s for s in scopes if s not in sections]
+
+
 def declared_context(session: str, scopes: list[str]) -> str:
     rendered = norma_hook.call("render", *scopes)
     body = rendered.stdout.rstrip() if rendered.returncode == 0 else ""
-    if not body:
-        # Nothing but the root applies; still say so, because the trailing line
-        # is the model's only view of what it declared.
-        body = ""
     age = age_label(declared_at_for(session))
     trailer = (
         f"[norma] Scope: {', '.join(scopes)} ({age}). Restate with "
         "[norma-scope: ...] if this no longer applies."
     )
+    empty = empty_scopes(scopes)
+    if empty:
+        # A declaration that changed nothing has to say so. Without this line
+        # the model cannot tell a working declaration from a no-op, because both
+        # render the same root section.
+        trailer = (
+            f"[norma] Scope: {', '.join(scopes)} ({age}).\n"
+            f"        No rules for {', '.join(empty)}. Restate with "
+            "[norma-scope: ...] to correct this."
+        )
     return f"{body}\n\n{trailer}".strip()
 
 

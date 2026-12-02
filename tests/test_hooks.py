@@ -169,6 +169,37 @@ def main() -> int:
         case.contains("every declared scope is named in the trailer",
                       "Scope: all/dev/git, all/writing/doc", text)
 
+        # ── A declared scope with no rules of its own is named ──
+        # INTEGRATION §5.1: a declaration that changes nothing must say so,
+        # because it renders the same root section as one that worked.
+        run(
+            SCOPE_HOOK,
+            {
+                "session_id": "s4",
+                "hook_event_name": "on_interim_message",
+                "text": "[norma-scope: all/writing]",
+            },
+            state,
+        )
+        empty = run(INJECT_HOOK, {"session_id": "s4", "hook_event_name": "pre_llm_call"}, state)
+        text = context_of(empty)
+        case.contains("an empty scope is named", "No rules for all/writing", text)
+        case.contains("the trailer keeps the declaration", "Scope: all/writing", text)
+
+        # A scope that does have rules is not reported as empty.
+        run(
+            SCOPE_HOOK,
+            {
+                "session_id": "s5",
+                "hook_event_name": "on_interim_message",
+                "text": "[norma-scope: all/dev/git]",
+            },
+            state,
+        )
+        filled = run(INJECT_HOOK, {"session_id": "s5", "hook_event_name": "pre_llm_call"}, state)
+        case.check("a scope with rules is not called empty", False,
+                   "No rules for" in context_of(filled))
+
         # ── A later declaration in the same payload wins ──
         run(
             SCOPE_HOOK,

@@ -173,6 +173,23 @@ would spend context on a list it just used.
 The trailing line always names the current scopes and their age. It is the only
 place a stale declaration is visible.
 
+A declared scope that contributed no rules is named in that trailer:
+
+```
+[norma] Scope: all/writing, all/dev/git (declared 4m ago).
+        No rules for all/writing. Restate with [norma-scope: ...] to correct this.
+```
+
+Without that sentence the two cases look identical to the model — declaring a
+scope that has rules, and declaring one that has none — because both produce the
+same `## Scope: all` section. A declaration that changes nothing must say so,
+or the model keeps believing it took effect.
+
+This matters most for a parent node. Descendants are never pulled, so declaring
+`all/writing` when every rule lives under `all/writing/doc` yields nothing but
+the root rules. Naming the empty scope is what tells the model its declaration
+was too coarse.
+
 ## 6. Requirements
 
 - Re-evaluate before every turn; cache nothing stale.
