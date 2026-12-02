@@ -19,6 +19,7 @@
             session-path
             vocabulary-contains?
             read-file
+            empty-session
             quote-string))
 
 (define current-schema 1)
@@ -134,7 +135,7 @@ Returns #f without touching the file when NODE is invalid."
             (if (null? maybe-path)
                 text
                 (let ((path (car maybe-path)))
-                  (format (current-error-port) "~a" "")
+                  (make-parent-directories path)
                   (with-output-to-file (string-append path ".tmp")
                     (lambda () (display text)))
                   (rename-file (string-append path ".tmp") path)
@@ -143,6 +144,35 @@ Returns #f without touching the file when NODE is invalid."
 ;;; ------------------------------------------------------------------
 ;;; Updates
 ;;; ------------------------------------------------------------------
+
+(define (empty-session path)
+  "A record for PATH with no scopes yet."
+  (list 'session
+        (list 'schema current-schema)
+        (list 'session-id (basename-of path))
+        (list 'scopes '())
+        (list 'declared-at (now-timestamp))))
+
+(define (basename-of path)
+  "The file name of PATH without its .scm suffix."
+  (let* ((name (car (reverse (string-split path #\/)))))
+    (if (string-suffix? ".scm" name)
+        (substring name 0 (- (string-length name) 4))
+        name)))
+
+(define (make-parent-directories path)
+  "Create every directory of PATH except the file itself."
+  (let* ((parts (string-split path #\/))
+         (dirs (cdr (reverse (cdr (reverse parts))))))   ; drop the file name
+    (let loop ((prefix (if (string-prefix? "/" path) "" ""))
+               (rest dirs))
+      (if (null? rest)
+          #t
+          (let ((next (if (string=? prefix "")
+                          (string-append "/" (car rest))
+                          (string-append prefix "/" (car rest)))))
+            (unless (file-exists? next) (mkdir next))
+            (loop next (cdr rest)))))))
 
 (define (read-file path)
   (if (file-exists? path)
@@ -153,12 +183,15 @@ Returns #f without touching the file when NODE is invalid."
   (and (list? vocabulary) (assoc path vocabulary) #t))
 
 (define (set-scopes! path scopes . maybe-vocabulary)
-  "Replace the scopes in the record at PATH. Returns #f when a scope is outside
-the vocabulary or the record is unreadable — in which case the file is left as
-it was, per FORMAT §4."
+  "Replace the scopes in the record at PATH, creating the record when the file
+does not exist yet. Returns #f when a scope is outside the vocabulary or an
+existing record is unreadable — in which case the file is left as it was, per
+FORMAT §4."
   (let* ((vocabulary (if (null? maybe-vocabulary) '() (car maybe-vocabulary)))
          (text (read-file path))
-         (node (and text (read-session text))))
+         (node (cond
+                ((not text) (empty-session path))
+                (else (read-session text)))))
     (cond
      ((not node) #f)
      ((not (every (lambda (s) (vocabulary-contains? vocabulary s)) scopes)) #f)

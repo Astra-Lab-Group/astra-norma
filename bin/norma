@@ -4,13 +4,18 @@
 ;;;
 ;;;   norma render <active-scope>...    print the rules for those scopes
 ;;;   norma check [dir...]              validate every principle file
+;;;   norma session get <session-id>    print the declared scopes, one per line
+;;;   norma session set <session-id> <scope>...   record a declaration
 ;;;
-;;; Both commands read the same core. Neither decides what is active: the
-;;; caller passes scope paths, which is what the adapters do.
+;;; The first two read the same core. None of them decides what is active: the
+;;; caller passes scope paths, which is what the adapters do. The session
+;;; commands read and write the record in src/session.scm, so a host adapter
+;;; never parses Scheme.
 
 (add-to-load-path (string-append (dirname (dirname (current-filename))) "/src"))
 
 (use-modules (norma)
+             (session)
              (ice-9 ftw)
              (ice-9 textual-ports)
              (srfi srfi-1)
@@ -22,6 +27,8 @@
 
   norma render <scope>...   print the rules for those active scopes
   norma check [dir...]      validate principle files
+  norma session get <id>    print the scopes declared for a session
+  norma session set <id> <scope>...   record a declaration for a session
 
 Environment:
   NORMA_SCOPES              path to the vocabulary file
@@ -30,6 +37,8 @@ Environment:
                             (default: <dir>/principles)
   NORMA_DIR                 base directory for the defaults above
                             (default: ~/.hermes/norma)
+  NORMA_STATE_DIR           session records
+                            (default: $XDG_STATE_HOME/norma/sessions)
 "
           "Usage:")
   (exit 2))
@@ -140,11 +149,54 @@ Environment:
     (exit (if (zero? errors) 0 1))))
 
 ;;; ------------------------------------------------------------------
+;;; Session
+;;; ------------------------------------------------------------------
+
+(define (cmd-session args)
+  (when (null? args) (usage))
+  (let ((sub (car args))
+        (rest (cdr args)))
+    (cond
+     ((string=? sub "get")
+      (when (null? rest) (usage))
+      (let* ((path (session-path (car rest)))
+             (scopes (get-scopes path)))
+        (when (not scopes)
+          (format (current-error-port) "norma: no session record at ~a~%" path)
+          (exit 1))
+        (for-each (lambda (s) (display s) (newline)) scopes)))
+
+     ((string=? sub "set")
+      (when (< (length rest) 2) (usage))
+      (let* ((id (car rest))
+             (scopes (cdr rest))
+             (path (session-path id))
+             (vocabulary (load-vocabulary)))
+        ;; A declaration is accepted whole or not at all: a partial acceptance
+        ;; looks like success to the model, and the rules it lost are the ones
+        ;; nobody notices missing.
+        (unless (set-scopes! path scopes vocabulary)
+          (let ((reported 0))
+            (for-each
+             (lambda (s)
+               (unless (vocabulary-contains? vocabulary s)
+                 (set! reported (+ reported 1))
+                 (format (current-error-port) "error: ~a is not in the vocabulary~%" s)))
+             scopes)
+            (when (zero? reported)
+              (format (current-error-port) "error: ~a is not a readable session record~%" path)))
+          (exit 1))
+        (for-each (lambda (s) (display s) (newline)) (get-scopes path))))
+
+     (else (usage)))))
+
+;;; ------------------------------------------------------------------
 
 (let ((args (cdr (command-line))))
   (cond
    ((null? args) (usage))
    ((string=? (car args) "render") (cmd-render (cdr args)))
    ((string=? (car args) "check") (cmd-check (cdr args)))
+   ((string=? (car args) "session") (cmd-session (cdr args)))
    ((member (car args) '("-h" "--help" "help")) (usage))
    (else (usage))))

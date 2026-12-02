@@ -38,6 +38,7 @@ check-syntax:
 test:
 	$(GUILE) $(GUILE_FLAGS) tests/core.scm
 	$(GUILE) $(GUILE_FLAGS) tests/session.scm
+	$(PYTHON) tests/test_cli.py
 
 record-pairing:
 	$(PYTHON) scripts/verify-pairing.py --write
