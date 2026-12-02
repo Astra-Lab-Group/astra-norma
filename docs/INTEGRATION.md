@@ -347,9 +347,47 @@ ctx.on('session/event', (session, event) => {
 Every step appends an `assistant/message` event before its tool calls run, so a
 declaration lands before the next assembly.
 
-State goes through `ctx.storageDomain` rather than a hand-managed directory:
-the host owns the path, the profile binding, and the backend choice, which is
-what makes the record auditable and portable across a deployment change.
+State lives under the host's plugin data root, and **the CLI is its only
+writer**: the adapter passes `NORMA_PLUGIN_DATA` and never touches the record
+itself. `storageDomain` is not a dependency of this plugin — a value it declared
+but never read would make the host wait for a service the adapter does not use,
+and a subprocess cannot reach that API anyway.
+
+The root is the host's, so its path, profile binding and backend remain the
+host's decision; norma only names a subdirectory inside it.
+
+### 8.3 The adapter package
+
+The DSH adapter is a package in this repository, at `adapters/dsh/`, because it
+is one component of one project rather than a separate product:
+
+```
+adapters/
+├── hermes/          shell-hook scripts (Python)
+└── dsh/             Cordis plugin (TypeScript)
+    ├── package.json
+    ├── tsconfig.json
+    └── src/index.ts
+```
+
+Installing it into a profile:
+
+```sh
+dsh plugin --profile <name> add file:<astra-norma>/adapters/dsh
+```
+
+Three things the plugin must not do:
+
+| Must not | Because |
+|:--|:--|
+| Reimplement scope matching | The core is the only implementation; two would diverge |
+| Hold a cached rendering | The host assembles per step; a stale buffer defeats the point |
+| Fail the assembly | A missing vocabulary or an unreadable rule must degrade to the root rules, not break the prompt |
+
+The adapter shells out to the CLI with the same command surface the Hermes
+adapter uses. A missing `guile` is reported once per process and treated as no
+declaration — the session then receives the root rules, which is the same
+outcome as a session that never declared anything.
 
 ## 9. Implementation checklist
 

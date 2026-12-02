@@ -6,6 +6,8 @@
 
 # Build output
 dist/
+node_modules/
+lib/
 build/
 *.egg-info/
 __pycache__/

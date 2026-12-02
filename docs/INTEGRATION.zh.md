@@ -313,8 +313,44 @@ ctx.on('session/event', (session, event) => {
 每一步在它的工具调用执行前都会追加一个 `assistant/message` 事件，因此声明在下次
 装配之前落地。
 
-状态经 `ctx.storageDomain` 保存，而不是自己管理一个目录：路径、profile 绑定与后端
-选择都由宿主拥有，这正是记录可审计、且在部署变更时仍可迁移的原因。
+状态位于宿主的插件数据根之下，**CLI 是它唯一的写入者**：适配器传入
+`NORMA_PLUGIN_DATA`，自己从不碰记录。`storageDomain` 不是本插件的依赖——一个声明
+了却从不读取的值，会让宿主等待一个适配器并不使用的服务，而子进程本来也够不到那个
+API。
+
+根是宿主的，所以它的路径、profile 绑定与后端仍由宿主决定；norma 只在其中命名一个
+子目录。
+
+### 8.3 适配器包
+
+DSH 适配器是本仓库内的一个包，位于 `adapters/dsh/`，因为它是同一个项目的一个部件，
+而不是一个独立产品：
+
+```
+adapters/
+├── hermes/          shell-hook scripts (Python)
+└── dsh/             Cordis plugin (TypeScript)
+    ├── package.json
+    ├── tsconfig.json
+    └── src/index.ts
+```
+
+装进一个 profile：
+
+```sh
+dsh plugin --profile <name> add file:<astra-norma>/adapters/dsh
+```
+
+插件**不得**做三件事：
+
+| 不得 | 原因 |
+|:--|:--|
+| 重新实现作用域匹配 | 核心是唯一实现；两份必然漂移 |
+| 缓存渲染结果 | 宿主每步装配；陈旧缓冲正好抵消这个设计的意义 |
+| 让装配失败 | 缺词表或规则不可读时必须退到根规则，而不是把提示词弄坏 |
+
+适配器通过 shell 调 CLI，命令面与 Hermes 适配器相同。`guile` 缺失时每个进程只报
+一次，并按「无声明」处理——该会话于是拿到根规则，与从未声明过的会话结果相同。
 
 ## 9. 实现 checklist
 

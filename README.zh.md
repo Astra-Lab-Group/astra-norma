@@ -95,7 +95,12 @@ make check    # pairing gate, gate probes, Scheme syntax, contract tests
 make test     # contract tests only
 ```
 
-依赖 Guile 3 与 Python 3，无第三方包。
+核心与 Hermes 适配器依赖 Guile 3 与 Python 3。DSH 适配器是一个 TypeScript 包，
+有自己的一套工具链：
+
+```sh
+cd adapters/dsh && pnpm install && pnpm test
+```
 
 **配对门的可信度由探针证明，不由一次通过证明。** `make check-pairing-probes`
 从五个方向改动一侧——表格行、正文句子、标题层级、语言切换行、围栏代码块——

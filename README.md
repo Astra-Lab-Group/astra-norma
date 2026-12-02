@@ -104,7 +104,12 @@ make check    # pairing gate, gate probes, Scheme syntax, contract tests
 make test     # contract tests only
 ```
 
-Requires Guile 3 and Python 3. No third-party packages.
+Requires Guile 3 and Python 3 for the core and the Hermes adapter. The DSH
+adapter is a TypeScript package with its own toolchain:
+
+```sh
+cd adapters/dsh && pnpm install && pnpm test
+```
 
 **The pairing gate is proven by probes, not by a green run.** `make
 check-pairing-probes` mutates one side five ways — a table row, a prose
