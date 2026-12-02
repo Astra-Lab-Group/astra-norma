@@ -7,7 +7,7 @@ GUILE ?= guile
 GUILE_FLAGS ?= --no-auto-compile -L src
 
 .DEFAULT_GOAL := help
-.PHONY: help check check-pairing check-pairing-probes check-syntax test record-pairing clean
+.PHONY: help check check-pairing check-pairing-probes check-syntax test record-pairing site clean
 
 help:
 	@echo "make check               every gate: pairing, probes, syntax, tests"
@@ -16,6 +16,7 @@ help:
 	@echo "make check-pairing-probes prove the pairing gate rejects drift"
 	@echo "make check-syntax        read every Scheme file to the end"
 	@echo "make record-pairing      re-record the confirmed pairing hashes"
+	@echo "make site                build the documentation site (needs uvx)"
 	@echo "make clean               remove build outputs"
 
 check: check-pairing check-pairing-probes check-syntax test
@@ -46,6 +47,11 @@ test:
 
 record-pairing:
 	$(PYTHON) scripts/verify-pairing.py --write
+
+# The site shows what the pairing gate proved; both languages are published.
+site:
+	uvx --from mkdocs --with mkdocs-material --with pymdown-extensions \
+	  mkdocs build --clean --strict
 
 clean:
 	rm -rf lib dist build

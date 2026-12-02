@@ -1,0 +1,41 @@
+/* Design tokens for the astra-norma site.
+ *
+ * Nothing here carries meaning on its own: the palette follows the light/dark
+ * scheme, and every state is also expressed in text or structure, so a reader
+ * who cannot distinguish the accent colour still sees the same page.
+ */
+
+:root {
+  --norma-accent: #3f6c8c;
+  --norma-accent-soft: #e8eef3;
+  --norma-rule: #d6dee5;
+}
+
+[data-md-color-scheme="slate"] {
+  --norma-accent: #8fb3cc;
+  --norma-accent-soft: #24313a;
+  --norma-rule: #35434d;
+}
+
+.md-typeset h1,
+.md-typeset h2 {
+  font-weight: 600;
+}
+
+.md-typeset table:not([class]) {
+  border: 1px solid var(--norma-rule);
+}
+
+.md-typeset code {
+  border-radius: 3px;
+}
+
+.md-typeset pre > code {
+  border-radius: 6px;
+}
+
+/* A fence in a rules document is quoted verbatim by design; keep it from
+ * being read as a call to action by toning the border rather than the fill. */
+.md-typeset .highlight {
+  border-left: 3px solid var(--norma-accent);
+}

@@ -6,6 +6,7 @@
 
 # Build output
 dist/
+site/
 node_modules/
 lib/
 build/

@@ -30,6 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 IN_SCOPE = [
     "README",
+    "docs/index",
     "docs/SPEC",
     "docs/FORMAT",
     "docs/INTEGRATION",

@@ -91,7 +91,12 @@ nothing beyond the root applies, because the root is always active.
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | Adapter contract, and what each host supplies |
 | [docs/BOUNDARIES.md](docs/BOUNDARIES.md) | What it does not do, and why |
 
-Each document has a Chinese counterpart at `*.zh.md`.
+Each document has a Chinese counterpart at `*.zh.md`. The same pages build into
+a browsable site:
+
+```sh
+make site     # both languages, strict mode
+```
 
 ## Development
 

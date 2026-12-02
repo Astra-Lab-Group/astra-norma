@@ -39,6 +39,7 @@ astra-norma/
 ├── AGENTS.md              this file — public maintenance contract
 ├── AGENTS.local.md        private layer — machine and remote facts
 ├── Makefile               build and check targets
+├── mkdocs.yml             documentation site: both languages, strict
 ├── bin/norma              command line entry: render, check, vocabulary, session
 ├── adapters/              one directory per host; the core is shared
 │   ├── hermes/            shell-hook scripts: JSON in, JSON out, Scheme untouched

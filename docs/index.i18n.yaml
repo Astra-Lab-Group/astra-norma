@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for index.md.
+# Per heading section, a hash of the English and Chinese blocks outside
+# fenced code. After editing either side, re-record with:
+#   python3 scripts/verify-pairing.py --write
+/astra-norma:
+  en: e983cbc7ba0995a7
+  zh: 2707c0fb2159fe0a
+/astra-norma/the-problem-it-answers:
+  en: c70510373538489a
+  zh: c2447f00918ae35e
+/astra-norma/where-active-scopes-come-from:
+  en: 34c8b4141b497d57
+  zh: c0620508bca48d92
+/astra-norma/what-it-is-not:
+  en: 70a0a8c0739f955a
+  zh: 7fca58cdbc2f3a8b
+/astra-norma/read-next:
+  en: 68e1f8ef2b7e43f6
+  zh: 4be6cea96d09c1a4

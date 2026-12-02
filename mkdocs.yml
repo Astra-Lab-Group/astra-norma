@@ -1,0 +1,79 @@
+site_name: astra-norma
+site_description: Scope-aware delivery of engineering principles to AI agents.
+site_url: https://astralabgroup.github.io/astra-norma/
+
+repo_name: AstraLabGroup/astra-norma
+repo_url: https://github.com/AstraLabGroup/astra-norma
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.suggest
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+nav:
+  - English:
+      - Home: index.md
+      - Explanation:
+          - Mechanism: SPEC.md
+          - Boundaries: BOUNDARIES.md
+      - Reference:
+          - Format: FORMAT.md
+      - How-to guides:
+          - Integrate: INTEGRATION.md
+  - 中文:
+      - 首页: index.zh.md
+      - 说明:
+          - 机制: SPEC.zh.md
+          - 边界: BOUNDARIES.zh.md
+      - 参考:
+          - 格式: FORMAT.zh.md
+      - 操作指南:
+          - 接入: INTEGRATION.zh.md
+
+markdown_extensions:
+  - attr_list
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+plugins:
+  - search
+
+extra_css:
+  - stylesheets/extra.css
+
+# Both languages are published. The pairing gate keeps them in step; the site
+# shows what the gate proved. A switcher links to the other language's page
+# rather than to a file the build would drop.
+exclude_docs: |
+  *.i18n.yaml
+
+strict: true

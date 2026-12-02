@@ -83,7 +83,11 @@ norma check                        # validate every principle file
 | [docs/INTEGRATION.zh.md](docs/INTEGRATION.zh.md) | adapter 契约，以及每个宿主必须提供什么 |
 | [docs/BOUNDARIES.zh.md](docs/BOUNDARIES.zh.md) | 它不做什么，以及为什么 |
 
-每份文档都有对应的英文版本。
+每份文档都有对应的英文版本。同一批页面会构建成一个可浏览的站点：
+
+```sh
+make site     # both languages, strict mode
+```
 
 ## 开发
 
