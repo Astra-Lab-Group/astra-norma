@@ -37,6 +37,7 @@ check-syntax:
 
 test:
 	$(GUILE) $(GUILE_FLAGS) tests/core.scm
+	$(GUILE) $(GUILE_FLAGS) tests/session.scm
 
 record-pairing:
 	$(PYTHON) scripts/verify-pairing.py --write

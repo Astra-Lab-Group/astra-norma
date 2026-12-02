@@ -245,7 +245,50 @@ running; under `norma check` it exits non-zero.
 | Whether scope assignment makes sense | A design judgement |
 | Semantic duplication or conflict between rules | Not decidable from format |
 
-## 4. Complete example
+## 4. Session record
+
+The adapter stores the scopes an agent has declared for one session. The record
+is small and rewritten whole on each declaration, so Scheme is its storage
+format and Guile owns both reading and writing. An adapter never parses it.
+
+Location:
+
+```
+~/.local/state/norma/sessions/<session-id>.scm
+```
+
+Shape:
+
+```scheme
+(session
+  (schema 1)
+  (session-id "20261202_115958_b27fbbbb")
+  (scopes ("all/dev/lang/rust" "all/dev/git"))
+  (declared-at "2026-12-02T19:10:00+08:00"))
+```
+
+| Field | Required | Meaning |
+|:--|:--:|:--|
+| `schema` | ✅ | Record format version; `1` for this document |
+| `session-id` | ✅ | The host's session identifier, opaque to norma |
+| `scopes` | ✅ | Declared scope paths, in declaration order; may be empty |
+| `declared-at` | ✅ | ISO 8601 timestamp of the last accepted declaration |
+
+Rules:
+
+- **The document head shares no name with its fields.** `session` is the
+  document, `scopes` is a field; a one-scope record must still read as a
+  collection rather than as a single value. A reader that keys on list arity
+  reads a one-element collection as empty.
+- **`scopes` is ordered.** Declaration order is preserved; the renderer sorts by
+  depth, so the record itself does not need to.
+- **An empty `scopes` list is valid** and means no declaration exists yet.
+- **A write is atomic.** Serialise, read the result back through the reader, then
+  replace the file. A writer that can emit a document its own reader rejects
+  turns a bad write into a failure on the next run, when nobody is watching.
+- **A rejected declaration writes nothing.** The previous record stays as it was.
+
+## 5. Complete example
 
 ```markdown
 ---
