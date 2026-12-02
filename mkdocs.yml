@@ -1,9 +1,9 @@
 site_name: astra-norma
 site_description: Scope-aware delivery of engineering principles to AI agents.
-site_url: https://astralabgroup.github.io/astra-norma/
+site_url: https://astra-lab-group.github.io/astra-norma/
 
-repo_name: AstraLabGroup/astra-norma
-repo_url: https://github.com/AstraLabGroup/astra-norma
+repo_name: Astra-Lab-Group/astra-norma
+repo_url: https://github.com/Astra-Lab-Group/astra-norma
 edit_uri: edit/main/docs/
 
 theme:

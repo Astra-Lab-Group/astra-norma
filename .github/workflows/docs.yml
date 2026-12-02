@@ -1,0 +1,57 @@
+name: docs
+
+# The site is built from source on every push, so a broken page fails here
+# rather than silently publishing. mkdocs runs in strict mode: a document that
+# is missing, a link that resolves nowhere, or an excluded page named by a
+# switcher all fail the build.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the site toolchain
+        run: pip install --disable-pip-version-check mkdocs mkdocs-material pymdown-extensions
+
+      - name: Build
+        run: mkdocs build --clean --strict
+
+      - name: Check the built tree
+        run: python3 tests/test_site.py
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

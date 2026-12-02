@@ -21,7 +21,8 @@ history belongs to git.
   never in a document.
 - **Verify, do not claim.** Run it before saying it holds.
 - **Public content carries no instance information.** Host names, internal
-  paths and private topology stay in `AGENTS.local.md`.
+  paths and private topology stay out of this repository; a local override
+  layer, when one is needed, is untracked.
 
 ## Completion discipline
 
@@ -37,7 +38,6 @@ Before declaring work done:
 astra-norma/
 ├── README.md              entry point (bilingual, paired with README.zh.md)
 ├── AGENTS.md              this file — public maintenance contract
-├── AGENTS.local.md        private layer — machine and remote facts
 ├── Makefile               build and check targets
 ├── mkdocs.yml             documentation site: both languages, strict
 ├── bin/norma              command line entry: render, check, vocabulary, session
@@ -49,6 +49,7 @@ astra-norma/
 │   └── dsh/               Cordis plugin (TypeScript): one prompt section per agent
 │       ├── src/index.ts
 │       └── tests/
+├── .github/workflows/     docs.yml: build the site, then deploy it
 ├── docs/                  every document paired as X.md + X.zh.md + X.i18n.yaml
 │   ├── SPEC.md            mechanism
 │   ├── FORMAT.md          field definitions and validation (authoritative)

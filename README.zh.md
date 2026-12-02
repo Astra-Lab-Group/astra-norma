@@ -6,10 +6,10 @@
 
 <div align="center">
 
-[![License](https://badgen.net/github/license/alrcatraz/astra-norma)](LICENSE)
-[![Stars](https://badgen.net/github/stars/alrcatraz/astra-norma)](https://github.com/alrcatraz/astra-norma)
-[![Last commit](https://badgen.net/github/last-commit/alrcatraz/astra-norma)](https://github.com/alrcatraz/astra-norma)
-[![Star history](https://api.star-history.com/svg?repos=alrcatraz/astra-norma&type=Date)](https://star-history.com/#alrcatraz/astra-norma&Date)
+[![License](https://badgen.net/github/license/Astra-Lab-Group/astra-norma)](LICENSE)
+[![Stars](https://badgen.net/github/stars/Astra-Lab-Group/astra-norma)](https://github.com/Astra-Lab-Group/astra-norma)
+[![Last commit](https://badgen.net/github/last-commit/Astra-Lab-Group/astra-norma)](https://github.com/Astra-Lab-Group/astra-norma)
+[![Star history](https://api.star-history.com/svg?repos=Astra-Lab-Group/astra-norma&type=Date)](https://star-history.com/#Astra-Lab-Group/astra-norma&Date)
 
 </div>
 
