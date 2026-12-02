@@ -1,0 +1,22 @@
+# Bilingual-pair consistency record for BOUNDARIES.md.
+# Per heading section, a hash of the English and Chinese blocks outside
+# fenced code. After editing either side, re-record with:
+#   python3 scripts/verify-pairing.py --write
+/boundaries:
+  en: c8375b40c2654d3f
+  zh: 981a8808979f4a17
+/boundaries/1-what-it-does-not-do:
+  en: 1b5b6fd0cf1213d9
+  zh: c9b14f3ab1ea6431
+/boundaries/2-why-the-split-runs-here:
+  en: 5b7758f6aa2a799d
+  zh: 1ae73b51a4842dbf
+/boundaries/3-working-with-a-gate:
+  en: a562c4c250f3eb76
+  zh: a12af5dc2344de7e
+/boundaries/4-preconditions:
+  en: 09c8456c937ff7d5
+  zh: 48fec6df1455b03a
+/boundaries/5-what-it-does-not-solve:
+  en: 0d2cd624cf1b19d2
+  zh: fedb31814842aef7

@@ -1,5 +1,7 @@
 # astra-norma
 
+English | [中文](README.zh.md)
+
 > Scope-aware delivery of engineering principles to AI agents.
 
 <div align="center">

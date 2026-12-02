@@ -1,5 +1,7 @@
 # astra-norma
 
+[English](README.md) | 中文
+
 > 按作用域向 AI 智能体投递工程原则的层。
 
 <div align="center">
@@ -38,9 +40,9 @@ astra-norma 用一个显式的作用域树取代猜测：规则自己声明属�
 ## 架构
 
 ```
-adapter（每宿主一份）      core（宿主无关）
-  detect_active_scopes() → 解析 → 校验 → 匹配 → 排序 → 拼装
-  deliver(text)          →
+adapter (per host)         core (host-independent)
+  detect_active_scopes() →  parse → validate → match → order → render
+  deliver(text)           →
 ```
 
 核心从不判断你在做什么。它接收一组活跃作用域路径，返回作用域是这些路径或其祖先

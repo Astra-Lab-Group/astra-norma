@@ -1,5 +1,7 @@
 # Integration
 
+English | [中文](INTEGRATION.zh.md)
+
 > How to implement an adapter for a new harness. The core is host-independent;
 > integration answers two questions — **what is active now**, and **how does the
 > text get in**.

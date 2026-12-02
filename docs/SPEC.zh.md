@@ -1,5 +1,7 @@
 # 规格
 
+[English](SPEC.md) | 中文
+
 > 本文描述机制。字段与校验的权威定义见 [`FORMAT.md`](FORMAT.md)。
 
 ---
@@ -22,14 +24,14 @@ astra-norma 是一个**按作用域投递规范的层**。
 
 ```
       ┌─────────────────────────────────────────┐
-      │  adapter（每宿主一份）                    │
-      │  detect_active_scopes() → [路径…]        │
-      │  deliver(text)                           │
+      │  adapter (one per host)                 │
+      │  detect_active_scopes() → [path…]       │
+      │  deliver(text)                          │
       └───────────────┬─────────────────────────┘
-                      │  路径集合
+                      │  set of paths
       ┌───────────────▼─────────────────────────┐
-      │  core（宿主无关）                         │
-      │  解析 → 校验 → 匹配 → 排序 → 拼装         │
+      │  core (host-independent)                │
+      │  parse → validate → match → order → render │
       └─────────────────────────────────────────┘
 ```
 
@@ -65,7 +67,7 @@ all
 ### 3.2 匹配
 
 ```
-注入条件：scope ⊑ (active ∪ {all})
+Injection condition: scope ⊑ (active ∪ {all})
 ```
 
 即：一条规则的作用域，是当前某个活跃作用域的**本身或祖先**时，该规则被注入。
@@ -121,7 +123,7 @@ all
 ## 6. 排序与输出
 
 ```
-scope 深度降序 → 同深度按 id 字节序
+scope depth descending → same depth by id in byte order
 ```
 
 字节序指 UTF-8 code point 排序，**不受 locale 影响**（`LC_COLLATE` 会破坏可复现性）。
@@ -129,12 +131,12 @@ scope 深度降序 → 同深度按 id 字节序
 输出形态：按 scope 分段，段内按 id 排序，规则文本裸列。
 
 ```
-## 适用范围：all/dev/lang/rust
-- <规则文本>
-- <规则文本>
+## Scope: all/dev/lang/rust
+- <rule text>
+- <rule text>
 
-## 适用范围：all/dev
-- <规则文本>
+## Scope: all/dev
+- <rule text>
 ```
 
 `id` 不出现在输出里——它是排序键与身份，模型不需要知道。

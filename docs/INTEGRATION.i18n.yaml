@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for INTEGRATION.md.
+# Per heading section, a hash of the English and Chinese blocks outside
+# fenced code. After editing either side, re-record with:
+#   python3 scripts/verify-pairing.py --write
+/integration:
+  en: eea4a990b565f8fe
+  zh: bf87aca17ed9474c
+/integration/1-adapter-contract:
+  en: 3d270e34e4d2403b
+  zh: 36bd29e902de810b
+/integration/2-determining-active-scopes:
+  en: a953d416dbf73578
+  zh: 5967479c6cf97efa
+/integration/2-determining-active-scopes/2-1-errors-cost-asymmetrically:
+  en: 8a20dd476eff1658
+  zh: 53c62cdb7bb60c6c
+/integration/2-determining-active-scopes/2-2-non-programming-work:
+  en: 9f43b33f7b78eb85
+  zh: a51897952ce5d97c
+/integration/3-delivery:
+  en: eb2b736ebe0682f9
+  zh: 689443c7397aad3d
+/integration/4-default-path-resolution:
+  en: ec97f9b18624aa50
+  zh: 32c4501f1d93c615
+/integration/5-implementation-checklist:
+  en: dadfd91d7c261057
+  zh: d45e3a54faef1133

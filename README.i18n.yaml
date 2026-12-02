@@ -1,0 +1,25 @@
+# Bilingual-pair consistency record for README.md.
+# Per heading section, a hash of the English and Chinese blocks outside
+# fenced code. After editing either side, re-record with:
+#   python3 scripts/verify-pairing.py --write
+/astra-norma:
+  en: 4d06e29d6315c213
+  zh: 4d020afa0cad32e3
+/astra-norma/overview:
+  en: e4e52d8c8dea16f8
+  zh: 94048df469eb212b
+/astra-norma/names:
+  en: 8e578831c23889e2
+  zh: 158a42855bb76fbf
+/astra-norma/architecture:
+  en: 0ebcdfbf0331f96d
+  zh: 42c97f080bdea46f
+/astra-norma/documentation:
+  en: 32b6ad653750ad01
+  zh: 4232026fe485fa35
+/astra-norma/development:
+  en: 1aea558b7313961d
+  zh: a2f5fc79aee62d2a
+/astra-norma/licence:
+  en: 6e4dc9c10265a29a
+  zh: baaac5815423c7d3

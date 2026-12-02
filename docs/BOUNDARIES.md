@@ -1,5 +1,7 @@
 # Boundaries
 
+English | [中文](BOUNDARIES.zh.md)
+
 > This document exists to prevent misuse. astra-norma handles one thing:
 > **principles**. Treating it as a general resident layer makes it slow and hard
 > to maintain, and then it gets replaced.

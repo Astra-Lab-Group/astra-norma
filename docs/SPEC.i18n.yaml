@@ -1,0 +1,40 @@
+# Bilingual-pair consistency record for SPEC.md.
+# Per heading section, a hash of the English and Chinese blocks outside
+# fenced code. After editing either side, re-record with:
+#   python3 scripts/verify-pairing.py --write
+/specification:
+  en: 5ebca507fc9a618a
+  zh: 8ad9a2b037ea98b3
+/specification/1-role:
+  en: 5414ca7e51f37e76
+  zh: d6f9ec4b4b98b603
+/specification/2-architecture:
+  en: accc0d39ba65a622
+  zh: d44219eb439667f5
+/specification/3-scopes/3-1-structure:
+  en: 167d457ade36d353
+  zh: 0ecba1f654b0fd12
+/specification/3-scopes/3-2-matching:
+  en: 87a5ccd5238f9fa9
+  zh: 1695f599113dd134
+/specification/3-scopes/3-3-multiple-scopes:
+  en: 73bf8ce0df913055
+  zh: 5d682031e03940ec
+/specification/4-vocabulary:
+  en: 3fd13968ab569db3
+  zh: 2de0f0c4776babde
+/specification/5-discovery:
+  en: 3c1f0010552abadd
+  zh: d651747b728d90a1
+/specification/6-ordering-and-output:
+  en: 706c800d4befdb7b
+  zh: 225b7382c5360a99
+/specification/7-validation-timing:
+  en: 3150751578737d1b
+  zh: c32f517ee4ba069d
+/specification/8-boundaries:
+  en: 054c63df45366ef5
+  zh: 67233487bbd0ba7f
+/specification/9-open-items:
+  en: c14a605e03778dc4
+  zh: 8740dce4c9a25682

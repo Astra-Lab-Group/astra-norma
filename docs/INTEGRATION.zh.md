@@ -1,5 +1,7 @@
 # 接入
 
+[English](INTEGRATION.md) | 中文
+
 > 本文说明如何为一个新的 harness 实现 adapter。核心逻辑与宿主无关：
 > 接入只需回答两个问题——**现在活跃的是什么**，以及**文本怎么送进去**。
 
@@ -55,9 +57,9 @@ Markdown。用工具猜"工作类型"会在这三类之间反复误判。
 一个实用做法是把"无法细分"的情况映射到上位节点，而不是返回空列表：
 
 ```
-不确定具体语言 → 报告 all/dev
-明确在写 .rs  → 报告 all/dev, all/dev/lang/rust
-完全无法判断   → 返回空（core 仍会注入 all）
+Specific language unclear  → report all/dev
+Editing a .rs file         → report all/dev and all/dev/lang/rust
+Nothing determinable       → return empty (the core still injects all)
 ```
 
 第二条同时保留上位与具体节点，是因为规则可能挂在任一层面。
@@ -92,7 +94,7 @@ Markdown。用工具猜"工作类型"会在这三类之间反复误判。
 ## 4. 默认路径解析
 
 ```
-环境变量（若设） > 部署内默认 > 推荐共享路径（不自动使用）
+environment variable (when set) > in-deployment default > recommended shared path (never automatic)
 ```
 
 | 部署形态 | 默认路径 |

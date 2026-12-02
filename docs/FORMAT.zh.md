@@ -1,5 +1,7 @@
 # 格式
 
+[English](FORMAT.md) | 中文
+
 > 两个文件：`PRINCIPLES.md`（规则）与 `SCOPES.scm`（词表）。
 > 本文是它们的权威定义；机制见 [`SPEC.md`](SPEC.md)。
 
@@ -19,10 +21,10 @@ id: git.commit-identity
 level: must
 ---
 
-[MUST] 提交前核对仓库的 user.name、user.email 与 signingkey。
-[MUST] 绝不使用 agent 身份提交。
+[MUST] Verify the repository's user.name, user.email and signingkey before committing.
+[MUST] Never commit under an agent identity.
 
-[SHOULD] 提交信息写"做了什么"，不写"改了哪几个文件"。
+[SHOULD] Write the commit message as what the change does, not which files it touched.
 ```
 
 ### 1.2 字段
@@ -96,11 +98,11 @@ level: must
 条目或板块**前**用 RFC 2119 大写关键词标注义务强度：
 
 ```markdown
-[MUST] 提交前核对仓库的 user.name、user.email 与 signingkey。
+[MUST] Verify the repository's user.name, user.email and signingkey.
 
-### 上游项目例外
+### Upstream projects
 
-[MAY] 向上游提交时，提交信息遵循上游 CONTRIBUTING 惯例。
+[MAY] When contributing upstream, follow the commit conventions declared in the upstream CONTRIBUTING file.
 ```
 
 | 关键词 | 强度 |
@@ -132,21 +134,21 @@ level: must
 嵌套的 s-expression 树。每个节点是 `(路径段 "说明")`，子节点嵌套其中。
 
 ```scheme
-;; SCOPES.scm — 作用域母版
-(all "跨领域通用的原则"
-  (dev "所有开发工作"
-    (lang "编程语言相关"
-      (rust "Rust 项目")
-      (python "Python 项目")
-      (csharp "C# 项目"))
-    (git "版本控制")
-    (container "容器与镜像"))
-  (writing "文档与写作"
-    (doc "技术文档")
-    (presentation "演示与汇报"))
-  (ops "运维与基础设施"
-    (network "网络")
-    (credential "凭据管理")))
+;; SCOPES.scm — scope master copy
+(all "Principles that hold in every context"
+  (dev "All development work"
+    (lang "Programming languages"
+      (rust "Rust projects")
+      (python "Python projects")
+      (csharp "C# projects"))
+    (git "Version control")
+    (container "Containers and images"))
+  (writing "Documents and writing"
+    (doc "Technical documentation")
+    (presentation "Presentations"))
+  (ops "Operations and infrastructure"
+    (network "Networking")
+    (credential "Credential management")))
 ```
 
 - 单根 `all`
@@ -231,17 +233,20 @@ id: git.commit-identity
 level: must
 ---
 
-[MUST] 提交前核对仓库的 `user.name`、`user.email` 与 `signingkey`。
+[MUST] Verify the repository's `user.name`, `user.email` and `signingkey`.
 
-三者必须一致。签名显示 `Unverified` 多半是 `user.email` 与 GPG key 的 uid
-不匹配，而不是签名失败。
+The three must agree. A signature shown as `Unverified` usually means
+`user.email` does not match the GPG key's uid — check those two before
+suspecting the key.
 
-[MUST] 绝不使用 agent 身份提交。
+[MUST] Never commit under a tool or automation identity.
 
-提交身份是归属证据。用 agent 身份提交会让整段历史无法追溯责任人，
-且一旦推送就难以修正。
+Commit identity is attribution evidence. A non-human identity makes the history
+untraceable to a responsible person, and once pushed it is hard to correct
+cleanly.
 
-### 上游项目例外
+### Upstream projects
 
-[MAY] 向上游提交时，提交信息遵循上游 `CONTRIBUTING` 中声明的惯例。
+[MAY] Follow the commit conventions declared in the upstream `CONTRIBUTING`
+file when contributing upstream.
 ```

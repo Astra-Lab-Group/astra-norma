@@ -1,5 +1,7 @@
 # Specification
 
+English | [中文](SPEC.zh.md)
+
 > How the mechanism works. Field definitions and the validation set are
 > authoritative in [FORMAT.md](FORMAT.md).
 

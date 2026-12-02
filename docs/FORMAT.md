@@ -1,5 +1,7 @@
 # Format
 
+English | [中文](FORMAT.zh.md)
+
 > Two files: `PRINCIPLES.md` for rules and `SCOPES.scm` for the vocabulary.
 > This document defines them authoritatively; the mechanism is in
 > [SPEC.md](SPEC.md).
