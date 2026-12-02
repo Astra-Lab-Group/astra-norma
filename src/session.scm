@@ -16,6 +16,7 @@
             session-valid?
             set-scopes!
             get-scopes
+            session-declared-at
             session-path
             vocabulary-contains?
             read-file
@@ -211,6 +212,12 @@ FORMAT §4."
                               with-scopes))
              (updated (cons 'session final-body)))
         (write-session updated path))))))
+
+(define (session-declared-at path)
+  "The declared-at timestamp in the record at PATH, or #f."
+  (let* ((text (read-file path))
+         (node (and text (read-session text))))
+    (and node (field node 'declared-at))))
 
 (define (get-scopes path)
   "The declared scopes at PATH, or #f when there is no readable record."

@@ -124,12 +124,54 @@ The injected text names the current scopes, so the model can notice when they no
 longer match:
 
 ```
-Scope: all/dev/lang/rust, all/dev/git (declared 3 turns ago)
+Scope: all/dev/lang/rust, all/dev/git (declared 12m ago)
 ```
+
+The age is measured from `declared-at`, which the record already holds. It is
+deliberately elapsed time rather than a turn count: a host's turn identifier is
+opaque to norma, so counting turns would mean keeping a second counter that can
+drift from the record.
 
 That line is what lets the model correct itself. Without it the model has no way
 to see that a declaration has gone stale, because nothing else reports the
 current value.
+
+### 5.1 What gets injected
+
+Two shapes, chosen by whether a declaration exists.
+
+No declaration:
+
+```
+[norma] No scope declared. Name the ones that apply, then continue:
+[norma-scope: <path>[, <path>...]]
+
+Vocabulary:
+  all                 Principles that hold in every context
+  all/dev             All development work
+  all/dev/lang/rust   Rust projects
+  ...
+```
+
+With a declaration:
+
+```
+## Scope: all/dev/lang/rust
+<rules for that scope>
+
+## Scope: all/dev
+<rules for that scope>
+
+[norma] Scope: all/dev/lang/rust (declared 12m ago). Restate with
+[norma-scope: ...] if this no longer applies.
+```
+
+The vocabulary is listed only in the undeclared shape. Once a declaration
+exists the model has named its scopes, so repeating the whole tree every turn
+would spend context on a list it just used.
+
+The trailing line always names the current scopes and their age. It is the only
+place a stale declaration is visible.
 
 ## 6. Requirements
 

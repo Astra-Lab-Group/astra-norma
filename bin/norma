@@ -27,7 +27,9 @@
 
   norma render <scope>...   print the rules for those active scopes
   norma check [dir...]      validate principle files
+  norma vocabulary          list every scope path with its description
   norma session get <id>    print the scopes declared for a session
+  norma session declared-at <id>   print when the declaration was recorded
   norma session set <id> <scope>...   record a declaration for a session
 
 Environment:
@@ -152,6 +154,18 @@ Environment:
 ;;; Session
 ;;; ------------------------------------------------------------------
 
+(define (cmd-vocabulary args)
+  "One `path  description` line per node, in tree order."
+  (for-each
+   (lambda (entry)
+     (let ((path (car entry))
+           (description (cdr entry)))
+       (display path)
+       (display (string-append (make-string (max 1 (- 20 (string-length path))) #\space)))
+       (display (if (string=? description "") "(no description)" description))
+       (newline)))
+   (load-vocabulary)))
+
 (define (cmd-session args)
   (when (null? args) (usage))
   (let ((sub (car args))
@@ -165,6 +179,16 @@ Environment:
           (format (current-error-port) "norma: no session record at ~a~%" path)
           (exit 1))
         (for-each (lambda (s) (display s) (newline)) scopes)))
+
+     ((string=? sub "declared-at")
+      (when (null? rest) (usage))
+      (let* ((path (session-path (car rest)))
+             (stamp (session-declared-at path)))
+        (unless stamp
+          (format (current-error-port) "norma: no session record at ~a~%" path)
+          (exit 1))
+        (display stamp)
+        (newline)))
 
      ((string=? sub "set")
       (when (< (length rest) 2) (usage))
@@ -198,5 +222,6 @@ Environment:
    ((string=? (car args) "render") (cmd-render (cdr args)))
    ((string=? (car args) "check") (cmd-check (cdr args)))
    ((string=? (car args) "session") (cmd-session (cdr args)))
+   ((string=? (car args) "vocabulary") (cmd-vocabulary (cdr args)))
    ((member (car args) '("-h" "--help" "help")) (usage))
    (else (usage))))

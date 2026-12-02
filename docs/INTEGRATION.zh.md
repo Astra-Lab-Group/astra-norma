@@ -107,11 +107,49 @@ adapter 把 session id 与作用域列表交给 `norma session set`，自己**�
 注入文本会写明当前作用域，模型因此能发现它已不再匹配：
 
 ```
-Scope: all/dev/lang/rust, all/dev/git (declared 3 turns ago)
+Scope: all/dev/lang/rust, all/dev/git (declared 12m ago)
 ```
+
+时长由记录中已有的 `declared-at` 算出。刻意用经过的时间而不是轮次：宿主的轮次
+标识对 norma 不透明，数轮次就得再维护一个可能与记录漂移的计数器。
 
 这一行是模型自我纠正的依据。没有它，模型无法看出声明已经过期，因为没有别的
 地方报告当前值。
+
+### 5.1 注入的内容
+
+两种形态，取决于是否已有声明。
+
+尚无声明：
+
+```
+[norma] No scope declared. Name the ones that apply, then continue:
+[norma-scope: <path>[, <path>...]]
+
+Vocabulary:
+  all                 Principles that hold in every context
+  all/dev             All development work
+  all/dev/lang/rust   Rust projects
+  ...
+```
+
+已有声明：
+
+```
+## Scope: all/dev/lang/rust
+<rules for that scope>
+
+## Scope: all/dev
+<rules for that scope>
+
+[norma] Scope: all/dev/lang/rust (declared 12m ago). Restate with
+[norma-scope: ...] if this no longer applies.
+```
+
+词表只在「尚无声明」的形态里列出。一旦有了声明，模型已经命名过自己的作用域，
+每轮重复整棵树等于把上下文花在它刚用过的清单上。
+
+末行始终写明当前作用域与其时长，这是过期声明唯一可见的地方。
 
 ## 6. 要求
 
