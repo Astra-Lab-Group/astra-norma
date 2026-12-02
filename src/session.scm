@@ -18,6 +18,7 @@
             get-scopes
             session-declared-at
             session-path
+            plugin-data-root
             vocabulary-contains?
             read-file
             empty-session
@@ -30,13 +31,36 @@
 ;;; Paths
 ;;; ------------------------------------------------------------------
 
+(define (plugin-data-root)
+  "The host's writable directory for plugin state.
+
+Hermes: HERMES_HOME, defaulting to ~/.hermes.
+AH/DSH: DSH_HOME, defaulting to ~/.dsh.
+
+The host may expose this as an API rather than a path; the directory shape is
+the same either way, so an adapter running as a subprocess can resolve it here."
+  (let ((explicit (env-or "NORMA_PLUGIN_DATA" ""))
+        (hermes (env-or "HERMES_HOME" ""))
+        (dsh (env-or "DSH_HOME" "")))
+    (cond
+     ((not (string=? explicit "")) explicit)
+     ((not (string=? hermes "")) (string-append hermes "/plugin-data"))
+     ((not (string=? dsh "")) (string-append dsh "/storages"))
+     (else (string-append (env-or "HOME" ".") "/.hermes/plugin-data")))))
+
+(define (env-or name fallback)
+  "NAME's value, or FALLBACK when unset or empty.
+
+An empty environment variable is an unset one: FOO= is how a shell clears a
+variable, and treating it as a path produced a record path with no directory."
+  (let ((value (getenv name)))
+    (if (or (not value) (string=? value "")) fallback value)))
+
 (define (session-path session-id)
-  "The record path for SESSION-ID under the state directory."
+  "The record path for SESSION-ID under the plugin data root."
   (string-append
-   (or (getenv "NORMA_STATE_DIR")
-       (string-append (or (getenv "XDG_STATE_HOME")
-                          (string-append (or (getenv "HOME") ".") "/.local/state"))
-                      "/norma/sessions"))
+   (env-or "NORMA_STATE_DIR"
+           (string-append (plugin-data-root) "/norma/sessions"))
    "/" session-id ".scm"))
 
 ;;; ------------------------------------------------------------------

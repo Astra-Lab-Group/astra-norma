@@ -254,8 +254,12 @@ format and Guile owns both reading and writing. An adapter never parses it.
 Location:
 
 ```
-~/.local/state/norma/sessions/<session-id>.scm
+<plugin data root>/norma/sessions/<session-id>.scm
 ```
+
+The plugin data root is the host's own writable directory for plugin state —
+`plugin_data_dir()` on Hermes, `ctx.storageDomain` on AH/DSH. INTEGRATION §5
+defines the full layout; this record is the only part of it a host owns.
 
 Shape:
 

@@ -231,8 +231,12 @@ adapter 把一个会话中智能体已声明的作用域存下来。记录很小
 位置：
 
 ```
-~/.local/state/norma/sessions/<session-id>.scm
+<plugin data root>/norma/sessions/<session-id>.scm
 ```
+
+插件数据根是宿主为插件状态提供的可写目录——Hermes 上是 `plugin_data_dir()`，
+AH/DSH 上是 `ctx.storageDomain`。完整布局见 INTEGRATION §5；本记录是其中唯一
+由宿主拥有的部分。
 
 形状：
 

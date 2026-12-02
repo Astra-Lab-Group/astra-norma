@@ -40,6 +40,7 @@ test:
 	$(GUILE) $(GUILE_FLAGS) tests/session.scm
 	$(PYTHON) tests/test_cli.py
 	$(PYTHON) tests/test_hooks.py
+	$(PYTHON) tests/test_layout.py
 
 record-pairing:
 	$(PYTHON) scripts/verify-pairing.py --write

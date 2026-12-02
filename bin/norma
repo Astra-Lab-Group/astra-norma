@@ -40,7 +40,9 @@ Environment:
   NORMA_DIR                 base directory for the defaults above
                             (default: ~/.hermes/norma)
   NORMA_STATE_DIR           session records
-                            (default: $XDG_STATE_HOME/norma/sessions)
+                            (default: <plugin data root>/norma/sessions)
+  NORMA_PLUGIN_DATA         the plugin data root itself; overrides the
+                            host-derived default
 "
           "Usage:")
   (exit 2))
@@ -76,15 +78,46 @@ Environment:
          acc)
        string<?)))
 
+(define (basename path)
+  (car (last-pair (string-split path #\/))))
+
+;;; ------------------------------------------------------------------
+;;; Session
+;;; ------------------------------------------------------------------
+
+(define (has-frontmatter? path)
+  "Whether PATH starts with a frontmatter block.
+
+A directory under principle/ may legitimately hold a README explaining how it is
+organised. INTEGRATION §5.2 keeps such a file out of the rule set by requiring
+frontmatter, rather than by name."
+  (let ((text (call-with-input-file path get-string-all)))
+    (and (string? text)
+         (let ((first (car (string-split text #\newline))))
+           (string=? (string-trim-right first) "---")))))
+
+(define (interface-name? path)
+  "Whether PATH is named as the external rule interface.
+
+INTEGRATION §5.2 puts PRINCIPLES.md beside principle/ rather than inside it. A
+copy inside is still loaded — refusing it would break a user who meant it as a
+rule file — and the overlap is reported as a warning."
+  (let ((name (basename path)))
+    (or (string=? name "PRINCIPLES.md")
+        (string=? name "PRINCIPLES.local.md"))))
+
 (define (load-rules dirs)
-  "Read every principle file under DIRS, deduplicated by realpath."
+  "Read every principle file under DIRS, deduplicated by realpath.
+
+A .md file without frontmatter is not a rule, so a README inside principle/ is
+skipped instead of failing the load and taking the whole render down with it."
   (let ((seen '()) (rules '()))
     (for-each
      (lambda (dir)
        (for-each
         (lambda (file)
           (let ((real (canonicalize-path file)))
-            (unless (member real seen)
+            (when (and (has-frontmatter? file) (not (member real seen)))
               (set! seen (cons real seen))
               (set! rules (cons (read-principle file) rules)))))
         (markdown-files dir)))
@@ -125,10 +158,30 @@ Environment:
 (define (cmd-check args)
   (let* ((vocabulary (load-vocabulary))
          (dirs (if (null? args) (principle-dirs) args))
-         (rules (load-rules dirs))
+         (all-files (append-map markdown-files dirs))
+         (rule-files (filter has-frontmatter? all-files))
+         (rule-set (map canonicalize-path rule-files))
+         (rules (map read-principle rule-files))
          (seen '())
          (errors 0)
          (warnings 0))
+    ;; Files without frontmatter are not rules: say which were skipped, so a
+    ;; mistyped scope file is visible rather than silently ignored.
+    (for-each
+     (lambda (path)
+       (unless (member (canonicalize-path path) rule-set)
+         (format (current-error-port) "info: ~a has no frontmatter; skipped~%" path)))
+     all-files)
+    ;; The external interface name inside principle/ is loaded, and named.
+    (for-each
+     (lambda (path)
+       (when (and (member (canonicalize-path path) rule-set)
+                  (interface-name? path))
+         (set! warnings (+ warnings 1))
+         (format (current-error-port)
+                 "warning: ~a is loaded as a rule file; this name is the external interface and normally sits beside principle/, not inside it.~%"
+                 path)))
+     rule-files)
     (for-each
      (lambda (rule)
        (let* ((result (check-principle rule vocabulary seen))
@@ -149,10 +202,6 @@ Environment:
     (format (current-error-port) "~a file(s), ~a error(s), ~a warning(s)~%"
             (length rules) errors warnings)
     (exit (if (zero? errors) 0 1))))
-
-;;; ------------------------------------------------------------------
-;;; Session
-;;; ------------------------------------------------------------------
 
 (define (cmd-vocabulary args)
   "One `path  description` line per node, in tree order."
