@@ -2,49 +2,55 @@
 
 ## Scope
 
-本仓库是一个**规范投递层**的实现。文档与契约先于实现：任何代码改动都应当能
-追溯到 `docs/` 中已经写下的规则。实现不能反过来改写契约——如果实现过程中发现
-契约有误，先改契约，再改实现。
+This repository implements a scope-aware delivery layer for engineering
+principles. Documents and contracts precede implementation: every code change
+traces back to a rule already written in `docs/`. If implementation reveals a
+fault in a contract, change the contract first, then the implementation.
 
 ## Working style
 
-简洁、现在时、面向执行。陈述规则，不叙述历史。变更过程归 git。
+Concise, present tense, forward-looking. State rules, not history. Change
+history belongs to git.
 
 ## Principles
 
-- **文档决定测试，测试约束实现。** 顺序不可颠倒。
-- **一条规则只在一处定义。** 其余位置放指针，不放副本。
-- **不写会过期的内容。** 时效性事实只出现在实时回答里，不进文档。
-- **验证而不是宣称。** 声称某件事成立之前，先运行它。
-- **公开内容不得包含实例信息。** 主机名、内部路径、私有拓扑只进
-  `AGENTS.local.md`。
+- **Documents decide tests; tests constrain implementation.** The order never
+  reverses.
+- **One rule, one home.** Other locations carry a pointer, never a copy.
+- **No expiring content.** Time-sensitive facts appear in the live answer only,
+  never in a document.
+- **Verify, do not claim.** Run it before saying it holds.
+- **Public content carries no instance information.** Host names, internal
+  paths and private topology stay in `AGENTS.local.md`.
 
-## 完成纪律
+## Completion discipline
 
-宣布完成之前：
+Before declaring work done:
 
-1. 检查改动的波及面——是否影响 `docs/` 中已写下的契约
-2. 更新受影响的文档（README、本文件、相关 `docs/`）
-3. 若契约本身有变，先改契约再改实现
+1. Check the blast radius — does this change a contract in `docs/`?
+2. Update every affected document (README, this file, the relevant `docs/`).
+3. If a contract changed, change it before the code that depends on it.
 
-## 目录
+## Layout
 
 ```
 astra-norma/
-├── README.md          入口
-├── AGENTS.md          本文件（公开的维护约定）
-├── AGENTS.local.md    私有层（机器与远端事实）
+├── README.md              entry point (bilingual)
+├── AGENTS.md              this file — public maintenance contract
+├── AGENTS.local.md        private layer — machine and remote facts
+├── guix.scm               dependency declaration
+├── Makefile               build and check targets
 ├── docs/
-│   ├── SPEC.md        机制
-│   ├── FORMAT.md      字段与校验（权威定义）
-│   ├── INTEGRATION.md adapter 契约
-│   └── BOUNDARIES.md  不做什么
-├── examples/          可直接使用的示例规则集
-└── src/               实现（待建）
+│   ├── SPEC.md            mechanism
+│   ├── FORMAT.md          field definitions and validation (authoritative)
+│   ├── INTEGRATION.md     adapter contract
+│   └── BOUNDARIES.md      what it does not do
+├── examples/              a minimal usable rule set
+└── src/                   implementation
 ```
 
-## 提交
+## Commits
 
-- 身份与签名键见 `AGENTS.local.md`，使用 repo-local 配置
-- 提交信息写"做了什么"，不写"改了哪几个文件"
-- 推送前须所有者过目
+- Identity and signing key: see `AGENTS.local.md`; configuration is repo-local.
+- A commit message states what the change does, not which files it touched.
+- The owner reviews before any push.
