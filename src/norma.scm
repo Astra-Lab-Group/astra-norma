@@ -11,6 +11,7 @@
   #:use-module (srfi srfi-13)
   #:use-module (ice-9 regex)
   #:export (read-vocabulary
+            read-vocabulary-file
             merge-vocabularies
             read-principle
             check-principle

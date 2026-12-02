@@ -11,7 +11,7 @@ GUILE_FLAGS ?= --no-auto-compile -L src
 
 help:
 	@echo "make check               every gate: pairing, probes, syntax, tests"
-	@echo "make test                core contract tests"
+	@echo "make test                every contract test (the portability one needs adapters/dsh built)"
 	@echo "make check-pairing       bilingual pairing gate"
 	@echo "make check-pairing-probes prove the pairing gate rejects drift"
 	@echo "make check-syntax        read every Scheme file to the end"
@@ -41,6 +41,8 @@ test:
 	$(PYTHON) tests/test_cli.py
 	$(PYTHON) tests/test_hooks.py
 	$(PYTHON) tests/test_layout.py
+	$(PYTHON) tests/test_vocabulary.py
+	$(PYTHON) tests/test_portability.py
 
 record-pairing:
 	$(PYTHON) scripts/verify-pairing.py --write
