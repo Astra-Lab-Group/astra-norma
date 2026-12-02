@@ -80,8 +80,16 @@ norma check                        # validate every principle file
 见 [AGENTS.md](AGENTS.md)。
 
 ```sh
-make check
+make check    # pairing gate, gate probes, Scheme syntax, contract tests
+make test     # contract tests only
 ```
+
+依赖 Guile 3 与 Python 3，无第三方包。
+
+**配对门的可信度由探针证明，不由一次通过证明。** `make check-pairing-probes`
+从五个方向改动一侧——表格行、正文句子、标题层级、语言切换行、围栏代码块——
+要求配对门逐一拒绝，再恢复文件。逐行实现的校验器通常会把表格行漏在哈希之外，
+于是只改表格也能静默通过；探针就是为这类缺陷准备的。
 
 ## 许可证
 

@@ -88,8 +88,18 @@ first, tests derive from them, and code satisfies the tests. The order does not
 reverse. See [AGENTS.md](AGENTS.md).
 
 ```sh
-make check
+make check    # pairing gate, gate probes, Scheme syntax, contract tests
+make test     # contract tests only
 ```
+
+Requires Guile 3 and Python 3. No third-party packages.
+
+**The pairing gate is proven by probes, not by a green run.** `make
+check-pairing-probes` mutates one side five ways — a table row, a prose
+sentence, a heading depth, the language switcher, a fenced block — and requires
+the gate to reject each one before restoring the file. A checker written as a
+line-by-line pass typically drops table rows from the hashed blocks, so a
+table-only edit passes silently; the probes exist to catch that class of bug.
 
 ## Licence
 

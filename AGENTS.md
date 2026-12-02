@@ -35,18 +35,20 @@ Before declaring work done:
 
 ```
 astra-norma/
-├── README.md              entry point (bilingual)
+├── README.md              entry point (bilingual, paired with README.zh.md)
 ├── AGENTS.md              this file — public maintenance contract
 ├── AGENTS.local.md        private layer — machine and remote facts
-├── guix.scm               dependency declaration
 ├── Makefile               build and check targets
-├── docs/
+├── bin/norma              command line entry: render, check
+├── docs/                  every document paired as X.md + X.zh.md + X.i18n.yaml
 │   ├── SPEC.md            mechanism
 │   ├── FORMAT.md          field definitions and validation (authoritative)
 │   ├── INTEGRATION.md     adapter contract
 │   └── BOUNDARIES.md      what it does not do
 ├── examples/              a minimal usable rule set
-└── src/                   implementation
+├── scripts/               verify-pairing.py — the bilingual pairing gate
+├── src/norma.scm          core: parse, validate, match, order, render
+└── tests/core.scm         contract tests, one block per requirement
 ```
 
 ## Commits
