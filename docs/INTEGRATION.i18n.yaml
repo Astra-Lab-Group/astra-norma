@@ -3,26 +3,35 @@
 # fenced code. After editing either side, re-record with:
 #   python3 scripts/verify-pairing.py --write
 /integration:
-  en: eea4a990b565f8fe
-  zh: bf87aca17ed9474c
-/integration/1-adapter-contract:
-  en: 3d270e34e4d2403b
-  zh: 36bd29e902de810b
-/integration/2-determining-active-scopes:
-  en: a953d416dbf73578
-  zh: 5967479c6cf97efa
-/integration/2-determining-active-scopes/2-1-errors-cost-asymmetrically:
-  en: 8a20dd476eff1658
-  zh: 53c62cdb7bb60c6c
-/integration/2-determining-active-scopes/2-2-non-programming-work:
-  en: 9f43b33f7b78eb85
-  zh: a51897952ce5d97c
-/integration/3-delivery:
-  en: eb2b736ebe0682f9
-  zh: 689443c7397aad3d
-/integration/4-default-path-resolution:
-  en: ec97f9b18624aa50
-  zh: 32c4501f1d93c615
-/integration/5-implementation-checklist:
-  en: dadfd91d7c261057
-  zh: d45e3a54faef1133
+  en: cbf9475fd586ce06
+  zh: dd0db0cb966fa3cf
+/integration/1-two-halves:
+  en: ec37512d39bf4a97
+  zh: 447a5bfd6b558593
+/integration/2-active-scopes-come-from-a-declaration-not-from-observation:
+  en: 524408fb1f8e9a00
+  zh: 57c7b5d2e2b8d5b0
+/integration/2-active-scopes-come-from-a-declaration-not-from-observation/2-1-where-the-vocabulary-comes-from:
+  en: 0d6449369d7b0fbd
+  zh: b1500b44cefdb277
+/integration/3-failure-behaviour:
+  en: 41897e641586e0ae
+  zh: 55601e64578f2d6b
+/integration/3-failure-behaviour/3-1-declaration-replaces-never-merges:
+  en: 976b14cc7beccb77
+  zh: eee418f18361cc80
+/integration/4-delivery:
+  en: 6771139d298b595b
+  zh: b25a844cd2d86d86
+/integration/5-session-state:
+  en: 4194480e41793d70
+  zh: 03590aef8e6f5d8a
+/integration/6-requirements:
+  en: 5b2b762077962893
+  zh: ea2c9d50e36b34a7
+/integration/7-path-resolution:
+  en: c2244610a894bc40
+  zh: deb47c14535d1f14
+/integration/8-implementation-checklist:
+  en: b487446e09e7b08c
+  zh: 5a34cf97f4e69f04

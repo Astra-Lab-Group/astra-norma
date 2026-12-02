@@ -2,102 +2,143 @@
 
 English | [中文](INTEGRATION.zh.md)
 
-> How to implement an adapter for a new harness. The core is host-independent;
-> integration answers two questions — **what is active now**, and **how does the
-> text get in**.
+> How to attach norma to a host. The core is host-independent: it takes active
+> scopes and returns rules. Everything in this document is about where those
+> scopes come from and how the text reaches the model.
 
 ---
 
-## 1. Adapter contract
+## 1. Two halves
 
 ```
 detect_active_scopes() -> [ "all/dev/lang/rust", ... ]
 deliver(text) -> void
 ```
 
-One adapter implements both. They are not split across components, because in
-most hosts they come from the same integration point: whatever can tell what is
-happening is usually what can inject on every turn.
+| Half | Question it answers | Who can supply it |
+|:--|:--|:--|
+| `detect_active_scopes()` | What is active now | The model, through an explicit declaration |
+| `deliver(text)` | How the text enters the context | A host hook; a tool call when no hook exists |
 
-| Method | Responsibility |
+The first half is the hard one, and §2 states why.
+
+## 2. Active scopes come from a declaration, not from observation
+
+Whether an agent is working on `astra-norma` or on a bare knowledge question
+cannot be derived from the working directory, from file types, or from the shape
+of its tool calls. Each of those signals was measured against real session
+records and each fails:
+
+| Signal | Why it fails |
 |:--|:--|
-| `detect_active_scopes()` | Return active scope paths; an empty list when nothing can be determined |
-| `deliver(text)` | Place the rendered text into the host's context |
+| Working directory | The process directory survives across tasks and is often unrelated to the current one |
+| Files read | A session may write into a repository it never read, and read many it never touches |
+| Files written | Seen only after the write that the rules were supposed to constrain |
+| Tool call shapes | Shell commands and file edits appear in every kind of work |
+| Task classification by a model | A second inference for a decision the working model already holds |
 
-**An empty list is valid.** The core adds `all` to the active set, so the output
-is never empty — there is no state in which nothing is injected.
-
-## 2. Determining active scopes
-
-There is no universal answer, because each host observes different things. The
-following signal sources and their reliability are known:
-
-| Signal | Reliability | What it reflects | When it fails |
-|:--|:--|:--|:--|
-| Working directory or repository | Certain | Which project | Session spans projects; directory unrelated to the work |
-| Recently edited file types | Certain | What material is being touched | A session covering several languages leaves gaps |
-| Tool call shapes | Certain | Which operation is running | Tools are generic: file access and shell commands appear in any kind of work |
-| Execution phase or mode | Certain where the host has one | Which stage you are in | A wrong phase lands in the wrong place |
-| Task classification (model judgement) | Probabilistic | Which kind of work | **Fails silently** |
-
-**Rule: prefer a certain signal over a probabilistic one.**
-
-Tool calls are the classic trap. Writing documentation, planning and debugging
-all run shell commands, and all may edit Markdown. Guessing "work type" from
-tools misclassifies among those three repeatedly.
-
-### 2.1 Errors cost asymmetrically
-
-| Direction | Consequence |
-|:--|:--|
-| Under-detecting (missing a scope) | Rules that should apply do not arrive, **with no signal** |
-| Over-detecting (adding an extra scope) | The context grows, **visibly** |
-
-An adapter therefore **leans towards over-detection**: when unsure, report the
-ancestor node (such as `all/dev`) as well. Over-injection costs context budget;
-under-injection costs silent failure.
-
-A practical mapping:
+The one place that knowledge exists is the model's own understanding of what it
+is doing. So the protocol asks it to state that understanding, once, in a form
+the host can read:
 
 ```
-Specific language unclear  → report all/dev
-Editing a .rs file         → report all/dev and all/dev/lang/rust
-Nothing determinable       → return empty (the core still injects all)
+[norma-scope: all/dev/lang/rust]
+[norma-scope: all/dev/lang/rust, all/dev/git]
 ```
 
-The second line keeps both the ancestor and the specific node, because rules may
-hang at either level.
+An adapter therefore never guesses. It reads a declaration, validates it against
+the vocabulary, and records it.
 
-### 2.2 Non-programming work
+### 2.1 Where the vocabulary comes from
 
-| Work | Available signal |
-|:--|:--|
-| Writing documentation | Editing `.md` or `.tex`, with no build action |
-| Operations | SSH, service management, container commands |
-| Planning and thinking | **Almost no reliable signal** |
+The model can only name scopes it can see, so the adapter injects the
+vocabulary tree on every turn where no declaration is known. The tree is small
+by construction — a scope path per line — and it disappears from injection once
+a declaration exists.
 
-The last case cannot be distinguished from behaviour, and it comes with all
-kinds of tool calls. The workable treatment is **not to subdivide it**: report
-the ancestor node so the general principles are present. Do not design a
-heuristic for it — that introduces a component which fails silently all the
-time.
+## 3. Failure behaviour
 
-## 3. Delivery
+Three states, each with a defined result. None of them is an error the host must
+handle.
 
-`deliver(text)` depends on the host's injection point:
+| State | Injection | Log |
+|:--|:--|:--|
+| No declaration yet | Every rule under `all`, plus one prompt to declare | Info, once per session |
+| Declaration with a path outside the vocabulary | **The whole declaration is rejected**; previous value kept | Error, naming the path |
+| Declaration accepted | Rules for the declared scopes | Info, naming the scopes |
 
-| Host | Injection point |
-|:--|:--|
-| Hermes | The per-turn LLM call hook (an external drop-in directory works too) |
-| AH/DSH | The stable layer of prompt assembly |
+Rejecting a declaration whole rather than in part is deliberate: a partial
+acceptance looks like success to the model, and the rules it silently lost are
+the ones nobody notices missing.
 
-Requirements:
+The prompt to declare appears once. A declaration that repeats the current value
+is a no-op and writes nothing.
+
+### 3.1 Declaration replaces, never merges
+
+A later declaration in the same session **replaces** the previous one. The model
+restating its scopes is usually correcting itself, and a merge would leave the
+old value behind with no way to remove it.
+
+Within one turn, a declaration seen mid-loop takes effect for that turn's
+remaining iterations; a declaration in the final text is recorded for the next
+turn.
+
+## 4. Delivery
+
+| Host | Mechanism | Automatic |
+|:--|:--|:--:|
+| Hermes | Shell hook on `pre_llm_call` returning `{"context": ...}` | yes |
+| AH/DSH | Its stable prompt layer | yes |
+| Any host with tool calling | A `norma` tool whose description advertises the vocabulary | no — the model calls it |
+
+The third row is the portable one: it needs nothing from the host beyond tool
+calling, and it fails visibly, because a missing call is visible rather than a
+silent absence of rules.
+
+Shell hooks are configuration, not a plugin: the `hooks:` block in a profile's
+`config.yaml` runs a script as a subprocess and reads JSON from its stdout. A
+deployment that prefers no hook at all falls back to the tool.
+
+## 5. Session state
+
+Declared scopes live in one file per session:
+
+```
+~/.local/state/norma/sessions/<session-id>.scm
+```
+
+```scheme
+(session
+  (schema 1)
+  (session-id "20261202_115958_b27fbbbb")
+  (scopes ("all/dev/lang/rust" "all/dev/git"))
+  (declared-at "2026-12-02T19:10:00+08:00"))
+```
+
+The file is small and rewritten whole on each declaration, so Scheme is the
+storage format and Guile owns both reading and writing. An adapter passes a
+session id and a scope list to `norma session set`; it does not parse Scheme.
+
+The injected text names the current scopes, so the model can notice when they no
+longer match:
+
+```
+Scope: all/dev/lang/rust, all/dev/git (declared 3 turns ago)
+```
+
+That line is what lets the model correct itself. Without it the model has no way
+to see that a declaration has gone stale, because nothing else reports the
+current value.
+
+## 6. Requirements
 
 - Re-evaluate before every turn; cache nothing stale.
 - Keep the injected text stable and reproducible, or the prompt cache misses.
 - A single failure must not stop the host from starting.
+- Output order follows §6 of the specification, never hash-map traversal.
 
-## 4. Default path resolution
+## 7. Path resolution
 
 ```
 environment variable (when set) > in-deployment default > recommended shared path (never automatic)
@@ -109,14 +150,16 @@ environment variable (when set) > in-deployment default > recommended shared pat
 | Separate profile directories | `<profile dir>/norma/` |
 | Recommended (shared across agents) | `~/.agents/norma/` — **set explicitly, no fallback** |
 
-The recommended path is not the default so sharing stays an explicit choice: by
+The recommended path is not the default, so sharing stays an explicit choice: by
 default each agent is independent, and one edit cannot silently affect them all.
 
-## 5. Implementation checklist
+## 8. Implementation checklist
 
-- [ ] `detect_active_scopes()` returns an empty list when nothing is determinable, never raises
-- [ ] Reports the ancestor node when unsure rather than omitting
-- [ ] `deliver()` re-evaluates every turn
-- [ ] Output order is stable, never dependent on hash-map traversal
+- [ ] Reads the declaration from both the mid-loop text and the final text
+- [ ] Rejects a declaration naming a path outside the vocabulary, keeping the previous value
+- [ ] Injects the vocabulary tree when no declaration exists
+- [ ] Prompts to declare once per session, not every turn
+- [ ] Names the current scopes in the injected text
+- [ ] Writes session state through Guile, never by parsing Scheme in the adapter
 - [ ] A per-file validation failure does not interrupt the host
-- [ ] Logs record which files loaded, which were skipped, and which descriptions were overridden
+- [ ] Logs record declarations, rejections, and vocabulary description overrides
