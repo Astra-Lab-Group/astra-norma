@@ -44,16 +44,28 @@ Callers only ever touch the first two names.
 ## Architecture
 
 ```
-adapter (per host)         core (host-independent)
+adapter/<host>/            core (host-independent)
   detect_active_scopes() →  parse → validate → match → order → render
   deliver(text)           →
 ```
 
 The core never decides what you are doing. It receives a set of active scope
 paths and returns the rules whose scopes are those paths or their ancestors.
-Deciding what is active belongs to the adapter, because that signal depends on
-what a host can observe — tool calls, file types, execution phase — and those
-differ between harnesses.
+
+Active scopes come from a **declaration the model makes**, not from watching it.
+A working directory, the files touched or the shape of a tool call cannot say
+which project a session is about — each of those was measured against real
+session records and each fails. The one place that knowledge exists is the
+model's own understanding, so the protocol asks it to state that understanding
+once, in a form the host can read:
+
+```
+[norma-scope: all/dev/lang/rust]
+```
+
+Corresponding an adapter to each host is therefore small: read the declaration,
+call the core, deliver the text. `adapters/hermes/` holds the shell-hook scripts;
+`docs/INTEGRATION.md` covers the host that needs a Cordis plugin instead.
 
 ## Usage
 

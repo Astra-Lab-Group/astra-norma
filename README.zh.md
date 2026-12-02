@@ -40,14 +40,25 @@ astra-norma 用一个显式的作用域树取代猜测：规则自己声明属�
 ## 架构
 
 ```
-adapter (per host)         core (host-independent)
+adapter/<host>/            core (host-independent)
   detect_active_scopes() →  parse → validate → match → order → render
   deliver(text)           →
 ```
 
 核心从不判断你在做什么。它接收一组活跃作用域路径，返回作用域是这些路径或其祖先
-的规则。判断什么是活跃的，是 adapter 的职责——该信号取决于宿主能观测到什么（工具
-调用、文件类型、执行阶段），而这在各 harness 之间不同。
+的规则。
+
+活跃作用域来自**模型做出的声明**，而不是对行为的观察。工作目录、碰过的文件、
+工具调用的形态都无法说明一个会话在做哪个项目——这三者都拿真实会话记录验证过，
+全部失效。这份知识只存在于一处：模型对自己在做什么的理解。所以协议请它把这份
+理解说出来一次，用宿主能读的形式：
+
+```
+[norma-scope: all/dev/lang/rust]
+```
+
+因此每个宿主的适配器都很小：读声明、调核心、送出文本。`adapters/hermes/` 存
+shell hook 脚本；需要 Cordis 插件的宿主见 `docs/INTEGRATION.md`。
 
 ## 用法
 
