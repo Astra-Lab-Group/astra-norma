@@ -23,18 +23,33 @@
 /integration/4-delivery:
   en: 6771139d298b595b
   zh: b25a844cd2d86d86
-/integration/5-session-state:
+/integration/5-directory-layout:
+  en: 18a26923004f8de0
+  zh: c64691943e07392b
+/integration/5-directory-layout/5-1-rules-are-shared-state-is-not:
+  en: 61a44c91538e1616
+  zh: e7cd840e14f27ebc
+/integration/5-directory-layout/5-2-inside-principle:
+  en: 9e9ecfd86ba4cb1a
+  zh: 6ce95a62334af2d3
+/integration/6-session-state:
   en: a5de7bc19e81f8b9
   zh: 0720222a1c261041
-/integration/5-session-state/5-1-what-gets-injected:
+/integration/6-session-state/6-1-what-gets-injected:
   en: ea42b065577877b6
   zh: 346d172cdfccc59b
-/integration/6-requirements:
+/integration/7-requirements:
   en: 5b2b762077962893
   zh: ea2c9d50e36b34a7
-/integration/7-path-resolution:
-  en: c2244610a894bc40
-  zh: deb47c14535d1f14
-/integration/8-implementation-checklist:
+/integration/8-host-adapters:
+  en: 7e2975e12723b51a
+  zh: 169dbaaabfafc7dc
+/integration/8-host-adapters/8-1-hermes:
+  en: 2aeca2a614158da3
+  zh: a91c11b979f23829
+/integration/8-host-adapters/8-2-ah-dsh:
+  en: a43f122ff13a70d7
+  zh: f35f090554a8f607
+/integration/9-implementation-checklist:
   en: b487446e09e7b08c
   zh: 5a34cf97f4e69f04

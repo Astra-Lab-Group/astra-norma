@@ -100,12 +100,83 @@ Shell hooks are configuration, not a plugin: the `hooks:` block in a profile's
 `config.yaml` runs a script as a subprocess and reads JSON from its stdout. A
 deployment that prefers no hook at all falls back to the tool.
 
-## 5. Session state
+## 5. Directory layout
+
+norma keeps three kinds of data, and each has one standard home. A host's
+plugin data root is the only writable location the host guarantees survives its
+own updates, so everything norma owns lives under it, named after norma and
+divided by purpose:
+
+```
+<plugin data root>/norma/
+├── scope/         the vocabulary
+├── principle/     rule files, searched recursively
+└── sessions/      one declaration record per session
+```
+
+| Host | Plugin data root |
+|:--|:--|
+| Hermes | `<hermes home>/plugin-data/` — the `plugin_data_dir()` root |
+| AH/DSH | `~/.dsh/storages/`, reached through `ctx.storageDomain` |
+
+A host may expose the root as an API rather than a path; the directory shape
+still holds, because the API resolves to that shape.
+
+### 5.1 Rules are shared; state is not
+
+`scope/` and `principle/` hold user assets: they are written by hand, reviewed
+and versioned. `sessions/` holds a host's runtime state and means nothing
+outside the session that produced it.
+
+A machine running several agents benefits from one rule set, so the recommended
+location for the first two is a shared directory outside any one deployment:
+
+```
+~/.agents/norma/
+├── scope/
+└── principle/
+```
+
+The default is the plugin data root, so a deployment works without configuring
+anything. Pointing `NORMA_DIR` at `~/.agents/norma` is an explicit choice to
+share, and that choice is never made implicitly — one agent's edit must not
+silently change another's rules.
+
+`sessions/` is never shared: it is bound to one host and one session id.
+
+### 5.2 Inside `principle/`
+
+The directory is searched **recursively**, and every `.md` file is a candidate
+rule file. Nothing depends on the directory structure: a rule's identity is its
+`scope` plus its `id`, so a user may organise files by topic, by team, by
+author, or flat.
+
+Two names are deliberately outside that convention:
+
+| Name | Role |
+|:--|:--|
+| `PRINCIPLES.md` | The external interface: a fixed name other tools read |
+| `PRINCIPLES.local.md` | The private half of that interface |
+
+They live beside `principle/`, not inside it. When one appears **inside**
+`principle/` it is still loaded — refusing it would break a user who meant it as
+a rule file — and a warning names the overlap:
+
+```
+warning: principle/PRINCIPLES.md is loaded as a rule file; this name is the
+external interface and normally sits beside principle/, not inside it.
+```
+
+A `.md` file with no frontmatter is skipped with an info line rather than
+rejected. A directory may legitimately hold a `README.md` explaining how it is
+organised.
+
+## 6. Session state
 
 Declared scopes live in one file per session:
 
 ```
-~/.local/state/norma/sessions/<session-id>.scm
+<plugin data root>/norma/sessions/<session-id>.scm
 ```
 
 ```scheme
@@ -136,7 +207,7 @@ That line is what lets the model correct itself. Without it the model has no way
 to see that a declaration has gone stale, because nothing else reports the
 current value.
 
-### 5.1 What gets injected
+### 6.1 What gets injected
 
 Two shapes, chosen by whether a declaration exists.
 
@@ -190,29 +261,97 @@ This matters most for a parent node. Descendants are never pulled, so declaring
 the root rules. Naming the empty scope is what tells the model its declaration
 was too coarse.
 
-## 6. Requirements
+## 7. Requirements
 
 - Re-evaluate before every turn; cache nothing stale.
 - Keep the injected text stable and reproducible, or the prompt cache misses.
 - A single failure must not stop the host from starting.
 - Output order follows §6 of the specification, never hash-map traversal.
 
-## 7. Path resolution
+## 8. Host adapters
 
+Two adapters exist. They share the core and differ in three places: how often the
+prompt is assembled, which event carries the model's text, and where runtime
+state is written.
+
+| | Hermes | AH/DSH |
+|:--|:--|:--|
+| Injection | `pre_llm_call` returns `{"context": ...}` | `systemPrompt.section({text: fn})` |
+| Assembly frequency | once per turn | **once per model step** |
+| Declaration source | `on_interim_message`, `post_llm_call` | `session/event` → `assistant/message` |
+| Runtime state | `plugin_data_dir("norma")` | `ctx.storageDomain` |
+| Isolation | `session_id` | `agent` plus its `scope` |
+| Language | Python shell hook | TypeScript Cordis plugin |
+
+The frequency difference matters. Hermes assembles once per turn, so a
+declaration made mid-turn needs a second event — `on_interim_message` — to land
+before the turn ends. DSH assembles once per step and appends an
+`assistant/message` event on every step, so a declaration is visible on the next
+step with no compensation.
+
+### 8.1 Hermes
+
+Two shell-hook scripts, declared in the profile's `config.yaml`:
+
+```yaml
+hooks:
+  pre_llm_call:
+    - command: "~/.hermes/agent-hooks/norma-inject.py"
+      timeout: 10
+  on_interim_message:
+    - command: "~/.hermes/agent-hooks/norma-scope.py"
+      timeout: 10
+  post_llm_call:
+    - command: "~/.hermes/agent-hooks/norma-scope.py"
+      timeout: 10
 ```
-environment variable (when set) > in-deployment default > recommended shared path (never automatic)
+
+Shell hooks are configuration, not a plugin install: `hermes hooks list` shows
+them, and the first run of each command asks for consent once.
+
+State is written under `plugin_data_dir("norma")`. A shell hook runs as a
+subprocess and cannot call that function, so it resolves the same path from
+`HERMES_HOME`; the two must agree, and the CLI owns every read and write.
+
+### 8.2 AH/DSH
+
+One Cordis plugin registers a prompt section per agent:
+
+```ts
+agent.ctx.inject(['systemPrompt'], (scope) => {
+  scope.systemPrompt.section({
+    name: 'norma:principles',
+    order: scope.systemPrompt.getSectionOrder('NORMA_PRINCIPLES'),
+    interpolate: false,
+    text: () => renderFor(agent),
+  })
+})
 ```
 
-| Deployment shape | Default path |
-|:--|:--|
-| Root profile (such as Hermes) | `~/.hermes/norma/` |
-| Separate profile directories | `<profile dir>/norma/` |
-| Recommended (shared across agents) | `~/.agents/norma/` — **set explicitly, no fallback** |
+`text` is a function, so it runs at every assembly with no cache to invalidate.
+`interpolate: false` keeps `{{…}}` in a rule from being read as a prompt
+variable.
 
-The recommended path is not the default, so sharing stays an explicit choice: by
-default each agent is independent, and one edit cannot silently affect them all.
+Declarations arrive through the session event stream:
 
-## 8. Implementation checklist
+```ts
+ctx.on('session/event', (session, event) => {
+  if (event.type !== 'assistant/message') return
+  const text = event.data.message.content
+    .flatMap(block => (block.type === 'text' ? [block.text] : []))
+    .join('')
+  // the same `[norma-scope: …]` protocol the Hermes adapter reads
+})
+```
+
+Every step appends an `assistant/message` event before its tool calls run, so a
+declaration lands before the next assembly.
+
+State goes through `ctx.storageDomain` rather than a hand-managed directory:
+the host owns the path, the profile binding, and the backend choice, which is
+what makes the record auditable and portable across a deployment change.
+
+## 9. Implementation checklist
 
 - [ ] Reads the declaration from both the mid-loop text and the final text
 - [ ] Rejects a declaration naming a path outside the vocabulary, keeping the previous value

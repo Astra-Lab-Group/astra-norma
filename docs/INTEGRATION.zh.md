@@ -85,12 +85,78 @@ deliver(text) -> void
 shell hook 是配置，不是插件：profile 的 `config.yaml` 中 `hooks:` 块把脚本作为
 子进程运行，从它的 stdout 读 JSON。完全不想用钩子的部署退回工具。
 
-## 5. 会话状态
+## 5. 目录布局
+
+norma 保存三类数据，每一类只有一个标准位置。宿主的插件数据根，是宿主保证不会被
+自身更新破坏的唯一可写位置，所以 norma 拥有的一切都放在它下面，以 norma 命名，
+按用途分开：
+
+```
+<plugin data root>/norma/
+├── scope/         the vocabulary
+├── principle/     rule files, searched recursively
+└── sessions/      one declaration record per session
+```
+
+| 宿主 | 插件数据根 |
+|:--|:--|
+| Hermes | `<hermes home>/plugin-data/`，即 `plugin_data_dir()` 的根 |
+| AH/DSH | `~/.dsh/storages/`，经 `ctx.storageDomain` 到达 |
+
+宿主可能把根以 API 而非路径的形式暴露；目录形状仍然成立，因为那个 API 解析到的
+就是这个形状。
+
+### 5.1 规则共享，状态不共享
+
+`scope/` 与 `principle/` 装的是用户资产：手写、评审、进版本控制。`sessions/` 装的
+是宿主的运行时状态，离开产生它的那个会话即无意义。
+
+一台机器跑多个智能体时，共用一套规则是有益的，所以前两者的推荐位置是一个在所有
+部署之外的共享目录：
+
+```
+~/.agents/norma/
+├── scope/
+└── principle/
+```
+
+默认值是插件数据根，因此一个部署不做任何配置就能用。把 `NORMA_DIR` 指向
+`~/.agents/norma` 是一个显式的共享选择，而这个选择从不隐式发生——一个智能体的
+修改不得静默改变另一个的规则。
+
+`sessions/` 从不共享：它绑定一个宿主与一个会话标识。
+
+### 5.2 `principle/` 之内
+
+该目录**递归**查找，每个 `.md` 文件都是候选规则文件。目录结构不承载任何语义：
+一条规则的身份是它的 `scope` 加 `id`，因此用户可以按主题、按团队、按作者组织，
+也可以完全平铺。
+
+有两个名字刻意在这个约定之外：
+
+| 名字 | 角色 |
+|:--|:--|
+| `PRINCIPLES.md` | 对外接口：其他工具读取的固定名字 |
+| `PRINCIPLES.local.md` | 该接口的私有半边 |
+
+它们位于 `principle/` 旁边，而不是里面。当其中一个出现在 `principle/` **内部**
+时，它仍会被加载——拒绝它会打断一个本来就把它当规则文件用的用户——同时输出一条
+点名重叠的警告：
+
+```
+warning: principle/PRINCIPLES.md is loaded as a rule file; this name is the
+external interface and normally sits beside principle/, not inside it.
+```
+
+没有 frontmatter 的 `.md` 会被跳过并输出 info 行，而不是被拒绝。一个目录里放一份
+说明自己组织方式的 `README.md` 是合理的。
+
+## 6. 会话状态
 
 已声明的作用域每会话一个文件：
 
 ```
-~/.local/state/norma/sessions/<session-id>.scm
+<plugin data root>/norma/sessions/<session-id>.scm
 ```
 
 ```scheme
@@ -116,7 +182,7 @@ Scope: all/dev/lang/rust, all/dev/git (declared 12m ago)
 这一行是模型自我纠正的依据。没有它，模型无法看出声明已经过期，因为没有别的
 地方报告当前值。
 
-### 5.1 注入的内容
+### 6.1 注入的内容
 
 两种形态，取决于是否已有声明。
 
@@ -166,29 +232,91 @@ Vocabulary:
 下时，声明 `all/writing` 除根规则外一无所获。点名这个空作用域，才是告诉模型它的
 声明粒度太粗的那句话。
 
-## 6. 要求
+## 7. 要求
 
 - 每轮调用前重新求值，不缓存过期结果
 - 注入内容稳定可复现，否则提示缓存无法命中
 - 单次失败不影响宿主启动
 - 输出顺序遵循规格 §6，绝不依赖哈希序遍历
 
-## 7. 路径解析
+## 8. 宿主适配器
 
+存在两个适配器。它们共用核心，只在三处不同：提示词多久装配一次、哪个事件携带模型
+的文本、运行时状态写到哪里。
+
+| | Hermes | AH/DSH |
+|:--|:--|:--|
+| 注入 | `pre_llm_call` 返回 `{"context": ...}` | `systemPrompt.section({text: fn})` |
+| 装配频率 | 每轮一次 | **每个模型步一次** |
+| 声明来源 | `on_interim_message`、`post_llm_call` | `session/event` → `assistant/message` |
+| 运行时状态 | `plugin_data_dir("norma")` | `ctx.storageDomain` |
+| 隔离 | `session_id` | `agent` 及其 `scope` |
+| 语言 | Python shell hook | TypeScript Cordis 插件 |
+
+频率差异是有后果的。Hermes 每轮装配一次，所以轮中途做出的声明需要第二个事件
+——`on_interim_message`——才能在本轮结束前落地。DSH 每一步装配一次，并且每一步都
+追加一个 `assistant/message` 事件，所以声明在下一步就可见，不需要任何补偿机制。
+
+### 8.1 Hermes
+
+两个 shell hook 脚本，在 profile 的 `config.yaml` 中声明：
+
+```yaml
+hooks:
+  pre_llm_call:
+    - command: "~/.hermes/agent-hooks/norma-inject.py"
+      timeout: 10
+  on_interim_message:
+    - command: "~/.hermes/agent-hooks/norma-scope.py"
+      timeout: 10
+  post_llm_call:
+    - command: "~/.hermes/agent-hooks/norma-scope.py"
+      timeout: 10
 ```
-environment variable (when set) > in-deployment default > recommended shared path (never automatic)
+
+shell hook 是配置而非插件安装：`hermes hooks list` 能看到它们，每条命令首次运行时
+询问一次同意。
+
+状态写在 `plugin_data_dir("norma")` 下。shell hook 作为子进程运行，调不到那个函数，
+因此它从 `HERMES_HOME` 解析同一个路径；两者必须一致，而 CLI 拥有全部读写。
+
+### 8.2 AH/DSH
+
+一个 Cordis 插件按 agent 注册一段提示词：
+
+```ts
+agent.ctx.inject(['systemPrompt'], (scope) => {
+  scope.systemPrompt.section({
+    name: 'norma:principles',
+    order: scope.systemPrompt.getSectionOrder('NORMA_PRINCIPLES'),
+    interpolate: false,
+    text: () => renderFor(agent),
+  })
+})
 ```
 
-| 部署形态 | 默认路径 |
-|:--|:--|
-| 根 profile（如 Hermes） | `~/.hermes/norma/` |
-| 独立 profile 目录的方案 | `<profile dir>/norma/` |
-| 推荐（跨智能体共享） | `~/.agents/norma/` — **需显式设定，不自动回退** |
+`text` 是一个函数，所以每次装配都会执行，没有需要失效的缓存。`interpolate: false`
+防止规则里的 `{{…}}` 被当成提示词变量。
 
-推荐路径不设为默认，是为了让共享成为一个明确的选择：默认情形下各智能体互不干扰，
-避免一处修改意外影响全部。
+声明经会话事件流到达：
 
-## 8. 实现 checklist
+```ts
+ctx.on('session/event', (session, event) => {
+  if (event.type !== 'assistant/message') return
+  const text = event.data.message.content
+    .flatMap(block => (block.type === 'text' ? [block.text] : []))
+    .join('')
+  // the same `[norma-scope: …]` protocol the Hermes adapter reads
+})
+```
+
+每一步在它的工具调用执行前都会追加一个 `assistant/message` 事件，因此声明在下次
+装配之前落地。
+
+状态经 `ctx.storageDomain` 保存，而不是自己管理一个目录：路径、profile 绑定与后端
+选择都由宿主拥有，这正是记录可审计、且在部署变更时仍可迁移的原因。
+
+## 9. 实现 checklist
 
 - [ ] 从循环中途文本与最终文本两处读取声明
 - [ ] 声明含词表外路径时整条拒绝，保留上一个值
