@@ -21,7 +21,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-HOOKS = ROOT / "agent-hooks"
+HOOKS = ROOT / "adapters" / "hermes"
 SCOPE_HOOK = HOOKS / "norma-scope.py"
 INJECT_HOOK = HOOKS / "norma-inject.py"
 

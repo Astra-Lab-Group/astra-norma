@@ -24,8 +24,15 @@ DEFAULT_DIR = Path.home() / ".hermes" / "norma"
 
 
 def norma_root() -> Path:
-    """The repository holding bin/norma and src/."""
-    return Path(os.environ.get("NORMA_ROOT", Path(__file__).resolve().parent.parent))
+    """The repository holding bin/norma and src/.
+
+    Resolved from this file's own location so the adapter works wherever the
+    repository is checked out. The adapter lives one directory below the root
+    (adapters/hermes/), so the root is two levels up — a move within the
+    repository must update this, or every call lands on the wrong path.
+    """
+    default = Path(__file__).resolve().parents[2]
+    return Path(os.environ.get("NORMA_ROOT", default))
 
 
 def norma_command() -> list[str]:

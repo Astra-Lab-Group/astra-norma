@@ -296,13 +296,13 @@ Two shell-hook scripts, declared in the profile's `config.yaml`:
 ```yaml
 hooks:
   pre_llm_call:
-    - command: "~/.hermes/agent-hooks/norma-inject.py"
+    - command: "<astra-norma>/adapters/hermes/norma-inject.py"
       timeout: 10
   on_interim_message:
-    - command: "~/.hermes/agent-hooks/norma-scope.py"
+    - command: "<astra-norma>/adapters/hermes/norma-scope.py"
       timeout: 10
   post_llm_call:
-    - command: "~/.hermes/agent-hooks/norma-scope.py"
+    - command: "<astra-norma>/adapters/hermes/norma-scope.py"
       timeout: 10
 ```
 

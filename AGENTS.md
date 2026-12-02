@@ -40,10 +40,11 @@ astra-norma/
 ├── AGENTS.local.md        private layer — machine and remote facts
 ├── Makefile               build and check targets
 ├── bin/norma              command line entry: render, check, vocabulary, session
-├── agent-hooks/           host-side scripts; JSON in, JSON out, Scheme untouched
-│   ├── norma_hook.py      the only place that knows the host's protocol
-│   ├── norma-inject.py    pre_llm_call: rules for the declared scopes
-│   └── norma-scope.py     mid-loop and turn-end: record a declaration
+├── adapters/              one directory per host; the core is shared
+│   └── hermes/            shell-hook scripts: JSON in, JSON out, Scheme untouched
+│       ├── norma_hook.py      the only place that knows the host's protocol
+│       ├── norma-inject.py    pre_llm_call: rules for the declared scopes
+│       └── norma-scope.py     mid-loop and turn-end: record a declaration
 ├── docs/                  every document paired as X.md + X.zh.md + X.i18n.yaml
 │   ├── SPEC.md            mechanism
 │   ├── FORMAT.md          field definitions and validation (authoritative)

@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-HOOKS = ROOT / "agent-hooks"
+HOOKS = ROOT / "adapters" / "hermes"
 NORMA = ROOT / "bin" / "norma"
 
 
