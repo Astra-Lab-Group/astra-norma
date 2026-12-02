@@ -49,6 +49,20 @@ adapter (per host)         core (host-independent)
 的规则。判断什么是活跃的，是 adapter 的职责——该信号取决于宿主能观测到什么（工具
 调用、文件类型、执行阶段），而这在各 harness 之间不同。
 
+## 用法
+
+```sh
+norma render all/dev/lang/rust     # rules that apply to those scopes
+norma check                        # validate every principle file
+```
+
+两者都读取 `NORMA_DIR` 下的 `SCOPES.scm` 与 `principles/`，该变量默认为
+`~/.hermes/norma`。`NORMA_SCOPES` 指向另外的词表文件，`NORMA_PRINCIPLES`
+指向另外的规则目录，多个目录以 `:` 分隔。
+
+`norma check` 遇到任何硬失败都以非零退出。`norma render` 按作用域分组输出
+适用规则，深的在前；即使根节点之外无规则适用也以零退出，因为根永远激活。
+
 ## 文档
 
 | 文档 | 回答什么 |

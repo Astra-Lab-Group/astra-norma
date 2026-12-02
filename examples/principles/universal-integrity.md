@@ -1,7 +1,7 @@
 ---
 scopes:
   - all
-id: integrity.no-fabrication
+id: all.no-fabrication
 level: must
 ---
 

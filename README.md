@@ -55,6 +55,21 @@ Deciding what is active belongs to the adapter, because that signal depends on
 what a host can observe — tool calls, file types, execution phase — and those
 differ between harnesses.
 
+## Usage
+
+```sh
+norma render all/dev/lang/rust     # rules that apply to those scopes
+norma check                        # validate every principle file
+```
+
+Both read `SCOPES.scm` and `principles/` under `NORMA_DIR`, which defaults to
+`~/.hermes/norma`. `NORMA_SCOPES` points at a different vocabulary file and
+`NORMA_PRINCIPLES` at different rule directories, several separated by `:`.
+
+`norma check` exits non-zero on any hard failure. `norma render` prints the
+applicable rules grouped by scope, deepest first; it exits zero even when
+nothing beyond the root applies, because the root is always active.
+
 ## Documentation
 
 | Document | Answers |

@@ -1,0 +1,150 @@
+#!/usr/bin/env guile
+!#
+;;; norma — command line entry point.
+;;;
+;;;   norma render <active-scope>...    print the rules for those scopes
+;;;   norma check [dir...]              validate every principle file
+;;;
+;;; Both commands read the same core. Neither decides what is active: the
+;;; caller passes scope paths, which is what the adapters do.
+
+(add-to-load-path (string-append (dirname (dirname (current-filename))) "/src"))
+
+(use-modules (norma)
+             (ice-9 ftw)
+             (ice-9 textual-ports)
+             (srfi srfi-1)
+             (srfi srfi-13))
+
+(define (usage)
+  (format (current-error-port)
+          "~a
+
+  norma render <scope>...   print the rules for those active scopes
+  norma check [dir...]      validate principle files
+
+Environment:
+  NORMA_SCOPES              path to the vocabulary file
+                            (default: <dir>/SCOPES.scm)
+  NORMA_PRINCIPLES          rule directory, colon-separated
+                            (default: <dir>/principles)
+  NORMA_DIR                 base directory for the defaults above
+                            (default: ~/.hermes/norma)
+"
+          "Usage:")
+  (exit 2))
+
+(define (default-dir)
+  (or (getenv "NORMA_DIR")
+      (string-append (getenv "HOME") "/.hermes/norma")))
+
+(define (vocabulary-path)
+  (or (getenv "NORMA_SCOPES") (string-append (default-dir) "/SCOPES.scm")))
+
+(define (principle-dirs)
+  (string-split (or (getenv "NORMA_PRINCIPLES")
+                    (string-append (default-dir) "/principles"))
+                #\:))
+
+(define (markdown-files dir)
+  "Every .md file under DIR, recursively, in byte order."
+  (if (not (file-exists? dir))
+      '()
+      (sort
+       (let walk ((path dir) (acc '()))
+         (for-each
+          (lambda (entry)
+            (unless (member entry '("." ".."))
+              (let ((full (string-append path "/" entry)))
+                (cond
+                 ((eq? (stat:type (stat full)) 'directory)
+                  (set! acc (walk full acc)))
+                 ((string-suffix? ".md" entry)
+                  (set! acc (cons full acc)))))))
+          (sort (scandir path) string<?))
+         acc)
+       string<?)))
+
+(define (load-rules dirs)
+  "Read every principle file under DIRS, deduplicated by realpath."
+  (let ((seen '()) (rules '()))
+    (for-each
+     (lambda (dir)
+       (for-each
+        (lambda (file)
+          (let ((real (canonicalize-path file)))
+            (unless (member real seen)
+              (set! seen (cons real seen))
+              (set! rules (cons (read-principle file) rules)))))
+        (markdown-files dir)))
+     dirs)
+    (reverse rules)))
+
+(define (load-vocabulary)
+  "The master vocabulary, merged with a local one when it exists."
+  (let* ((master-path (vocabulary-path))
+         (local-path (string-append (dirname master-path) "/SCOPES.local.scm")))
+    (unless (file-exists? master-path)
+      (error "vocabulary not found" master-path))
+    (let ((master (read-vocabulary master-path))
+          (local (if (file-exists? local-path)
+                     (read-vocabulary-file local-path)
+                     '())))
+      (call-with-values (lambda () (merge-vocabularies master local))
+        (lambda (merged overrides)
+          (for-each
+           (lambda (path)
+             (format (current-error-port) "info: ~a description overridden locally~%" path))
+           overrides)
+          merged)))))
+
+;;; ------------------------------------------------------------------
+;;; Commands
+;;; ------------------------------------------------------------------
+
+(define (cmd-render args)
+  (when (null? args) (usage))
+  (let* ((vocabulary (load-vocabulary))
+         (rules (load-rules (principle-dirs)))
+         (text (render-for-scopes rules args)))
+    (if (string=? text "")
+        (begin (format (current-error-port) "norma: no rules apply~%") (exit 0))
+        (begin (display text) (newline)))))
+
+(define (cmd-check args)
+  (let* ((vocabulary (load-vocabulary))
+         (dirs (if (null? args) (principle-dirs) args))
+         (rules (load-rules dirs))
+         (seen '())
+         (errors 0)
+         (warnings 0))
+    (for-each
+     (lambda (rule)
+       (let* ((result (check-principle rule vocabulary seen))
+              (rule-errors (car result))
+              (rule-warnings (cdr result))
+              (path (assoc-ref rule 'path)))
+         (for-each
+          (lambda (message)
+            (set! errors (+ errors 1))
+            (format (current-error-port) "error: ~a: ~a~%" path message))
+          rule-errors)
+         (for-each
+          (lambda (message)
+            (set! warnings (+ warnings 1))
+            (format (current-error-port) "warning: ~a: ~a~%" path message))
+          rule-warnings)))
+     rules)
+    (format (current-error-port) "~a file(s), ~a error(s), ~a warning(s)~%"
+            (length rules) errors warnings)
+    (exit (if (zero? errors) 0 1))))
+
+;;; ------------------------------------------------------------------
+
+(let ((args (cdr (command-line))))
+  (cond
+   ((null? args) (usage))
+   ((string=? (car args) "render") (cmd-render (cdr args)))
+   ((string=? (car args) "check") (cmd-check (cdr args)))
+   ((member (car args) '("-h" "--help" "help")) (usage))
+   (else (usage))))
