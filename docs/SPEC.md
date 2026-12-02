@@ -1,53 +1,57 @@
-# 规格
+# Specification
 
-> 本文描述机制。字段与校验的权威定义见 [`FORMAT.md`](FORMAT.md)。
+> How the mechanism works. Field definitions and the validation set are
+> authoritative in [FORMAT.md](FORMAT.md).
 
 ---
 
-## 1. 定位
+## 1. Role
 
-astra-norma 是一个**按作用域投递规范的层**。
+astra-norma delivers principles to an agent by scope.
 
-| 项 | 内容 |
+| Item | Content |
 |:--|:--|
-| 输入 | 一组活跃作用域路径 |
-| 输出 | 这些作用域对应的规则文本，按范围分段 |
-| 不负责 | 活跃作用域如何判定、文本如何进入宿主的上下文 |
+| Input | A set of active scope paths |
+| Output | The rules for those scopes, rendered in sections by scope |
+| Not responsible for | How active scopes are determined, and how the text enters the host's context |
 
-第三项是刻意排除的：判定依赖宿主的可观测面（工具调用、文件类型、执行阶段），
-而这些在不同 harness 之间差异极大。把它留在核心，等于把一种工作方式强加给
-所有使用者。
+The third item is excluded deliberately. Determining active scopes depends on
+what a host can observe — tool calls, file types, execution phase — and those
+differ greatly between harnesses. Keeping it in the core would impose one
+working style on every caller.
 
-## 2. 架构
+## 2. Architecture
 
 ```
       ┌─────────────────────────────────────────┐
-      │  adapter（每宿主一份）                    │
-      │  detect_active_scopes() → [路径…]        │
-      │  deliver(text)                           │
+      │  adapter (one per host)                 │
+      │  detect_active_scopes() → [path…]       │
+      │  deliver(text)                          │
       └───────────────┬─────────────────────────┘
-                      │  路径集合
+                      │  set of paths
       ┌───────────────▼─────────────────────────┐
-      │  core（宿主无关）                         │
-      │  解析 → 校验 → 匹配 → 排序 → 拼装         │
+      │  core (host-independent)                │
+      │  parse → validate → match → order → render │
       └─────────────────────────────────────────┘
 ```
 
-| 层 | 职责 | 随宿主变化 |
+| Layer | Responsibility | Varies by host |
 |:--|:--|:--|
-| core | 规则与词表的解析、校验、作用域匹配、排序、文本拼装 | 否 |
-| adapter | 判定活跃作用域、把结果投递到宿主 | 是 |
+| core | Parsing rules and vocabulary, validation, scope matching, ordering, text rendering | No |
+| adapter | Determining active scopes, delivering the result to the host | Yes |
 
-已知需要两份 adapter：Hermes、AH/DSH。两者只在这一层不同，核心逻辑共用。
+Two adapters exist in scope: Hermes and AH/DSH. They differ only in this layer;
+the core is shared.
 
-**可移植性的边界**：同一份 PRINCIPLES 在两个宿主上是否产生相同输出，取决于
-两个 adapter 是否算出相同的活跃集合。词表一致只保证节点一致，不保证判定一致。
+**Portability limit.** Whether the same PRINCIPLES set produces identical output
+on two hosts depends on whether both adapters compute the same active set. A
+shared vocabulary guarantees shared nodes, not shared determination.
 
-## 3. 作用域
+## 3. Scopes
 
-### 3.1 结构
+### 3.1 Structure
 
-单根 `all`，路径式节点：
+Single root `all`, path-shaped nodes:
 
 ```
 all
@@ -60,117 +64,135 @@ all
 └── ops
 ```
 
-`dev` 的完整路径是 `all/dev`。所有节点都是 `all` 的后代。
+The full path of `dev` is `all/dev`. Every node is a descendant of `all`.
 
-### 3.2 匹配
+### 3.2 Matching
 
 ```
-注入条件：scope ⊑ (active ∪ {all})
+Injection condition: scope ⊑ (active ∪ {all})
 ```
 
-即：一条规则的作用域，是当前某个活跃作用域的**本身或祖先**时，该规则被注入。
+A rule is injected when its scope is one of the active scopes, or an ancestor of
+one.
 
-| 活跃集合 | 规则 scope | 是否注入 |
+| Active set | Rule scope | Injected |
 |:--|:--|:--:|
-| `all/dev/lang/rust` | `all` | ✅ 祖先 |
-| `all/dev/lang/rust` | `all/dev` | ✅ 祖先 |
-| `all/dev/lang/rust` | `all/dev/lang/rust` | ✅ 自身 |
-| `all/dev/lang/rust` | `all/dev/lang/python` | ❌ 兄弟 |
-| `all/dev/lang/rust` | `all/dev/lang/rust/unsafe` | ❌ 后代不自动拉 |
-| （空） | `all` | ✅ 永远 |
+| `all/dev/lang/rust` | `all` | ✅ ancestor |
+| `all/dev/lang/rust` | `all/dev` | ✅ ancestor |
+| `all/dev/lang/rust` | `all/dev/lang/rust` | ✅ self |
+| `all/dev/lang/rust` | `all/dev/lang/python` | ❌ sibling |
+| `all/dev/lang/rust` | `all/dev/lang/rust/unsafe` | ❌ descendants are not pulled |
+| (empty) | `all` | ✅ always |
 
-**根永远激活**，因此活跃集合为空时，输出是 `all` 下的全部规则——这是设计上的
-保底，不是错误处理。不存在"什么都没注入"的状态。
+**The root is always active**, so an empty active set yields every rule under
+`all`. That is a designed floor, not error handling: there is no state in which
+nothing is injected.
 
-后代不自动拉取是刻意的：一条只在"写 unsafe 代码"时该生效的规则，需要的是另一类
-信号（如内容匹配），而不是作用域闭包。
+Descendants are not pulled automatically. A rule that should apply only when
+writing `unsafe` code needs a different signal (content matching), not scope
+closure.
 
-### 3.3 多作用域
+### 3.3 Multiple scopes
 
-规则可以声明多个作用域，语义是**或**：任一作用域命中即注入。
+A rule may declare several scopes; the semantics are **or** — any match injects
+the rule.
 
-命中之后**全部注入，不剔除**。同一份文件被两个活跃作用域同时命中时，仍然只出现
-一次（按文件身份去重，不按 scope 去重）。
+Once matched, **everything is injected and nothing is removed**. A file matched
+by two active scopes still appears once, deduplicated by file identity rather
+than by scope.
 
-冲突处理只做排序层面的深度优先（更具体者在前），不做内容级裁决。理由：两条规则
-是否真的冲突，只有模型能判断；提前剔除会丢掉它可能看出的相容性。
+Conflict handling is limited to ordering (deeper first). It performs no
+content-level arbitration, because whether two rules genuinely conflict is a
+judgement only the model can make. Removing one early discards compatibility it
+might have recognised.
 
-## 4. 词表
+## 4. Vocabulary
 
-`SCOPES.scm` 是一棵嵌套的树，定义哪些作用域节点存在。
+`SCOPES.scm` is a nested tree defining which scope nodes exist.
 
-- **母板**随程序发布，只读
-- **部署侧** `SCOPES.local.scm` 叠加在母板之上
-- 合并规则：母板 ∪ 本地；同路径时本地描述覆盖母板
-- 本地可以**追加**节点；不支持删除（其下无规则即无输出，效果等同于禁用）
-- 每个节点 SHOULD 带一句说明；缺失输出警告，不阻塞
+- The **master copy** ships with the program and is read-only.
+- A deployment layers `SCOPES.local.scm` on top.
+- Merge: master ∪ local; on a shared path the local description wins.
+- A deployment may **add** nodes. Removal is unsupported — a node with no rules
+  under it produces no output, which is equivalent to disabling it.
+- Each node SHOULD carry one sentence of description; its absence is a warning,
+  not a failure.
 
-存树形、引用用路径：嵌套形式表达结构，`scopes:` 里写路径字符串。
+Structure is stored as a tree; references use paths. Nesting expresses the
+structure, while `scopes:` carries path strings.
 
-## 5. 发现
+## 5. Discovery
 
-- 默认单路径，**递归**扫描
-- 默认路径：当前智能体 profile 目录内
-  - 根 profile（如 Hermes）→ `~/.hermes/norma/`
-  - 独立 profile 目录的智能体方案 → 该 profile 目录下的 `norma/`
-- **推荐**共享路径：`~/.agents/norma/`，让多个智能体共用同一套规则
-- 环境变量可改写默认值，优先级高于默认路径
-- 多路径时按声明顺序拼接，按 `realpath` 去重（避免符号链接导致同一文件注入两次）
-- 默认路径不存在时静默跳过，不报错
+- Single path by default, scanned **recursively**.
+- Default location: inside the current agent profile directory.
+  - Root profile (such as Hermes) → `~/.hermes/norma/`
+  - Agents with separate profile directories → `norma/` inside that profile
+- **Recommended** shared location: `~/.agents/norma/`, letting several agents
+  share one rule set.
+- An environment variable overrides the default and takes precedence.
+- With multiple paths, they concatenate in declared order and deduplicate by
+  `realpath`, so a symlink cannot inject the same file twice.
+- A missing default path is skipped silently.
 
-## 6. 排序与输出
+## 6. Ordering and output
 
 ```
-scope 深度降序 → 同深度按 id 字节序
+scope depth descending → same depth by id in byte order
 ```
 
-字节序指 UTF-8 code point 排序，**不受 locale 影响**（`LC_COLLATE` 会破坏可复现性）。
+Byte order means UTF-8 code point order, **independent of locale**. `LC_COLLATE`
+would break reproducibility.
 
-输出形态：按 scope 分段，段内按 id 排序，规则文本裸列。
+Output is rendered in sections by scope, ordered by id within a section:
 
 ```
-## 适用范围：all/dev/lang/rust
-- <规则文本>
-- <规则文本>
+## Scope: all/dev/lang/rust
+- <rule text>
+- <rule text>
 
-## 适用范围：all/dev
-- <规则文本>
+## Scope: all/dev
+- <rule text>
 ```
 
-`id` 不出现在输出里——它是排序键与身份，模型不需要知道。
+`id` never appears in the output. It is an ordering key and an identity, not
+something the model needs.
 
-## 7. 校验时机
+## 7. Validation timing
 
-| 时机 | 行为 |
+| Stage | Behaviour |
 |:--|:--|
-| 加载时 | 单文件硬失败 → 跳过该文件、写日志、宿主不中断 |
-| `norma check` | 任何硬失败 → 非零退出，列出全部问题 |
+| At load | A hard failure on one file skips that file, logs it, and leaves the host running |
+| `norma check` | Any hard failure exits non-zero and lists every problem |
 
-跳过粒度是**文件级**：frontmatter 属于整个文件，一条元数据错误意味着该文件的
-归属不可信，条目级容错只会制造"大部分还在"的错觉。
+Skip granularity is **per file**. Frontmatter belongs to the whole file, so one
+metadata fault makes that file's placement untrustworthy; per-entry tolerance
+would only create the illusion that most of it still applies.
 
-完整校验清单见 [`FORMAT.md`](FORMAT.md) §校验。
+The full validation set is in [FORMAT.md](FORMAT.md).
 
-## 8. 边界
+## 8. Boundaries
 
-astra-norma 不是知识库、不是记忆、不是技能系统。它只处理一件事：**规范**。
+astra-norma is not a knowledge base, not memory, and not a skill system. It
+handles one thing: **principles**.
 
-它不做：
+It does not perform:
 
-- 语义检索（那是知识库）
-- 跨会话事实记忆（那是记忆层）
-- 按任务加载程序性说明（那是技能）
-- 机器可判定的强制拦截（那是 hook/lint）
+- Semantic retrieval (that is a knowledge base)
+- Cross-session fact memory (that is the memory layer)
+- Loading procedural instructions per task (that is a skill system)
+- Machine-decidable enforcement (that is a hook or linter)
 
-一条规范如果可以被机器判定，正确的做法是**同时**在内容层保留原文与理由，并在
-hook 处加一道执行——内容层是源，门是附加的锁。用门取代内容层会导致规则被违反时
-无人能解释为什么。
+When a principle is machine-decidable, the correct arrangement keeps it in two
+places: the content layer holds the rule with its reason, and the enforcement
+point holds a predicate. The content layer is the source; the gate is an
+attached lock. Replacing the content layer with a gate produces a system that
+can block but cannot explain why.
 
-## 9. 未定
+## 9. Open items
 
-| # | 事项 |
+| # | Item |
 |:--|:--|
-| 1 | `id` 软上限的具体阈值（暂定 64） |
-| 2 | adapter 的活跃作用域判定细节（每宿主自定，不在本规格内） |
-| 3 | 是否需要 `norma check` 之外的审计子命令 |
-| 4 | 注入文本的预算机制（若将来做"只注入 must"，需要引入丢弃语义） |
+| 1 | The exact threshold for the `id` soft length limit (currently 64) |
+| 2 | Adapter determination details (per host, outside this specification) |
+| 3 | Whether audit subcommands beyond `norma check` are needed |
+| 4 | A budget mechanism for injected text (a "must-only" mode would introduce discard semantics) |

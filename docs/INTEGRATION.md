@@ -1,114 +1,120 @@
-# 接入
+# Integration
 
-> 本文说明如何为一个新的 harness 实现 adapter。核心逻辑与宿主无关：
-> 接入只需回答两个问题——**现在活跃的是什么**，以及**文本怎么送进去**。
+> How to implement an adapter for a new harness. The core is host-independent;
+> integration answers two questions — **what is active now**, and **how does the
+> text get in**.
 
 ---
 
-## 1. adapter 的契约
+## 1. Adapter contract
 
 ```
 detect_active_scopes() -> [ "all/dev/lang/rust", ... ]
 deliver(text) -> void
 ```
 
-两者由同一个 adapter 实现，不拆给不同组件。原因是它们在宿主内部通常来自同一个
-接入点：能判断"现在在做什么"的能力，往往也是能"每轮注入"的能力。
+One adapter implements both. They are not split across components, because in
+most hosts they come from the same integration point: whatever can tell what is
+happening is usually what can inject on every turn.
 
-| 方法 | 责任 |
+| Method | Responsibility |
 |:--|:--|
-| `detect_active_scopes()` | 返回活跃作用域路径；无法判定时返回空列表 |
-| `deliver(text)` | 把 core 拼好的文本送到宿主上下文 |
+| `detect_active_scopes()` | Return active scope paths; an empty list when nothing can be determined |
+| `deliver(text)` | Place the rendered text into the host's context |
 
-**返回空列表是合法的**。core 会把 `all` 加进活跃集合，因此输出永远非空——不存在
-"什么都没注入"的状态。
+**An empty list is valid.** The core adds `all` to the active set, so the output
+is never empty — there is no state in which nothing is injected.
 
-## 2. 判定活跃作用域
+## 2. Determining active scopes
 
-这一步没有通用答案，因为每个宿主的可观测面不同。以下是已知的信号来源与其可靠性。
+There is no universal answer, because each host observes different things. The
+following signal sources and their reliability are known:
 
-| 信号 | 可靠性 | 反映什么 | 何时失效 |
+| Signal | Reliability | What it reflects | When it fails |
 |:--|:--|:--|:--|
-| 当前工作目录 / 仓库 | 确定 | 在哪个项目 | 会话跨项目、目录与工作内容无关 |
-| 最近编辑的文件类型 | 确定 | 在碰什么材料 | 一次会话跨多种语言时不全 |
-| 工具调用形态 | 确定 | 在做什么操作 | 工具是通用的：读写文件、跑命令在任何工作里都可能出现 |
-| 执行阶段 / 模式 | 确定（若宿主有） | 处在哪一步 | 阶段判断错则错位 |
-| 任务分类（模型判断） | 概率 | 在做什么工作 | **错得静默** |
+| Working directory or repository | Certain | Which project | Session spans projects; directory unrelated to the work |
+| Recently edited file types | Certain | What material is being touched | A session covering several languages leaves gaps |
+| Tool call shapes | Certain | Which operation is running | Tools are generic: file access and shell commands appear in any kind of work |
+| Execution phase or mode | Certain where the host has one | Which stage you are in | A wrong phase lands in the wrong place |
+| Task classification (model judgement) | Probabilistic | Which kind of work | **Fails silently** |
 
-**原则：能用确定性信号的，不要用概率信号。**
+**Rule: prefer a certain signal over a probabilistic one.**
 
-工具调用是经典陷阱：写文档、做规划、排查故障都可能跑终端命令，也都可能编辑
-Markdown。用工具猜"工作类型"会在这三类之间反复误判。
+Tool calls are the classic trap. Writing documentation, planning and debugging
+all run shell commands, and all may edit Markdown. Guessing "work type" from
+tools misclassifies among those three repeatedly.
 
-### 2.1 关于判错
+### 2.1 Errors cost asymmetrically
 
-判错有两个方向，代价不对称：
-
-| 方向 | 后果 |
+| Direction | Consequence |
 |:--|:--|
-| 少判（漏了某个作用域） | 该生效的规则没来，**无信号** |
-| 多判（加了不该有的） | 上下文变长，**可见** |
+| Under-detecting (missing a scope) | Rules that should apply do not arrive, **with no signal** |
+| Over-detecting (adding an extra scope) | The context grows, **visibly** |
 
-因此 adapter 应当**偏向多判**：拿不准时把上位节点（如 `all/dev`）也算作活跃。
-多注入的代价是上下文预算，少注入的代价是静默失效。
+An adapter therefore **leans towards over-detection**: when unsure, report the
+ancestor node (such as `all/dev`) as well. Over-injection costs context budget;
+under-injection costs silent failure.
 
-一个实用做法是把"无法细分"的情况映射到上位节点，而不是返回空列表：
+A practical mapping:
 
 ```
-不确定具体语言 → 报告 all/dev
-明确在写 .rs  → 报告 all/dev, all/dev/lang/rust
-完全无法判断   → 返回空（core 仍会注入 all）
+Specific language unclear  → report all/dev
+Editing a .rs file         → report all/dev and all/dev/lang/rust
+Nothing determinable       → return empty (the core still injects all)
 ```
 
-第二条同时保留上位与具体节点，是因为规则可能挂在任一层面。
+The second line keeps both the ancestor and the specific node, because rules may
+hang at either level.
 
-### 2.2 非编程工作
+### 2.2 Non-programming work
 
-| 工作 | 可用信号 |
+| Work | Available signal |
 |:--|:--|
-| 写文档 | 编辑 `.md`/`.tex` 等 + 没有代码构建动作 |
-| 运维 | SSH、服务管理、容器类命令 |
-| 规划与思考 | **几乎没有可靠信号** |
+| Writing documentation | Editing `.md` or `.tex`, with no build action |
+| Operations | SSH, service management, container commands |
+| Planning and thinking | **Almost no reliable signal** |
 
-最后一类无法从行为判别，且它常常伴随各种工具调用。可行的处理是**不细分**：
-把上位节点报上去，让通用原则在场即可。不为其设计启发式——那会引入一个持续
-错得静默的组件。
+The last case cannot be distinguished from behaviour, and it comes with all
+kinds of tool calls. The workable treatment is **not to subdivide it**: report
+the ancestor node so the general principles are present. Do not design a
+heuristic for it — that introduces a component which fails silently all the
+time.
 
-## 3. 投递
+## 3. Delivery
 
-`deliver(text)` 的实现取决于宿主的注入点：
+`deliver(text)` depends on the host's injection point:
 
-| 宿主 | 注入点 |
+| Host | Injection point |
 |:--|:--|
-| Hermes | 每轮 LLM 调用的注入钩子（外部目录 drop-in 亦可复用） |
-| AH/DSH | 提示词装配中的稳定层 |
+| Hermes | The per-turn LLM call hook (an external drop-in directory works too) |
+| AH/DSH | The stable layer of prompt assembly |
 
-要求：
+Requirements:
 
-- 每轮调用前重新求值，不缓存过期结果
-- 注入内容稳定可复现，否则提示缓存无法命中
-- 单次失败不影响宿主启动
+- Re-evaluate before every turn; cache nothing stale.
+- Keep the injected text stable and reproducible, or the prompt cache misses.
+- A single failure must not stop the host from starting.
 
-## 4. 默认路径解析
+## 4. Default path resolution
 
 ```
-环境变量（若设） > 部署内默认 > 推荐共享路径（不自动使用）
+environment variable (when set) > in-deployment default > recommended shared path (never automatic)
 ```
 
-| 部署形态 | 默认路径 |
+| Deployment shape | Default path |
 |:--|:--|
-| 根 profile（如 Hermes） | `~/.hermes/norma/` |
-| 独立 profile 目录的方案 | `<profile dir>/norma/` |
-| 推荐（跨智能体共享） | `~/.agents/norma/` — **需显式设定，不自动回退** |
+| Root profile (such as Hermes) | `~/.hermes/norma/` |
+| Separate profile directories | `<profile dir>/norma/` |
+| Recommended (shared across agents) | `~/.agents/norma/` — **set explicitly, no fallback** |
 
-推荐路径不设为默认，是为了让"共享"成为一个明确的选择：默认情形下各智能体
-互不干扰，避免一处修改意外影响全部。
+The recommended path is not the default so sharing stays an explicit choice: by
+default each agent is independent, and one edit cannot silently affect them all.
 
-## 5. 实现 checklist
+## 5. Implementation checklist
 
-- [ ] `detect_active_scopes()` 对无法判定的情况返回空列表而非抛错
-- [ ] 拿不准时上报上位节点，而非省略
-- [ ] `deliver()` 每轮重新求值
-- [ ] 输出顺序稳定（不依赖哈希序遍历）
-- [ ] 单文件校验失败不中断宿主
-- [ ] 日志包含：加载了哪些文件、跳过了哪些、被覆盖的描述
+- [ ] `detect_active_scopes()` returns an empty list when nothing is determinable, never raises
+- [ ] Reports the ancestor node when unsure rather than omitting
+- [ ] `deliver()` re-evaluates every turn
+- [ ] Output order is stable, never dependent on hash-map traversal
+- [ ] A per-file validation failure does not interrupt the host
+- [ ] Logs record which files loaded, which were skipped, and which descriptions were overridden

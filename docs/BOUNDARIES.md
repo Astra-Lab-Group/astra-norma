@@ -1,67 +1,75 @@
-# 边界
+# Boundaries
 
-> 这份文档的存在目的是防止误用。astra-norma 只处理一件事：**规范**。
-> 把它当成通用常驻层，会让它变得又慢又难维护，然后被换掉。
+> This document exists to prevent misuse. astra-norma handles one thing:
+> **principles**. Treating it as a general resident layer makes it slow and hard
+> to maintain, and then it gets replaced.
 
 ---
 
-## 1. 它不做的事
+## 1. What it does not do
 
-| 不做 | 应该用什么 |
+| Not this | Use instead |
 |:--|:--|
-| 语义检索 | 知识库 / RAG |
-| 跨会话事实记忆 | 记忆层（记忆文件或记忆服务） |
-| 按任务加载程序性说明 | 技能系统 |
-| 机器可判定的强制拦截 | hook / lint / 门 |
-| 情景记录与回溯 | 会话历史 |
+| Semantic retrieval | A knowledge base or RAG |
+| Cross-session fact memory | The memory layer (memory files or a memory service) |
+| Loading procedural instructions per task | A skill system |
+| Machine-decidable enforcement | A hook, linter or gate |
+| Recording and replaying episodes | Session history |
 
-## 2. 为什么这样切分
+## 2. Why the split runs here
 
-三个信息类别，三种读取机制，互不替代：
+Three information kinds, three read mechanisms, none a substitute for another:
 
-| 类别 | 内容 | 何时需要 | 机制 |
+| Kind | Content | When needed | Mechanism |
 |:--|:--|:--|:--|
-| **规范** | 必须怎样 | 永远在适用范围内 | 作用域注入（本项目的职责） |
-| **程序** | 怎么做 | 知道要做这件事之后 | 按需加载 |
-| **知识** | 是什么 | 想起来了才需要 | 语义检索 |
+| **Principle** | Must be followed | Always, within its scope | Scope injection (this project) |
+| **Procedure** | How to do something | Once you know the task | Load on demand |
+| **Knowledge** | What is true | When you think to look | Semantic retrieval |
 
-把知识放进规范层，会让它占用每轮上下文却依然拿不到检索能力；把规范放进知识层，
-会让它变成"建议"——因为检索不保证发生。
+Putting knowledge in the principle layer makes it occupy every turn's context
+without gaining retrieval. Putting principles in the knowledge layer turns them
+into suggestions, because retrieval is not guaranteed to happen.
 
-## 3. 与门的配合
+## 3. Working with a gate
 
-一条规范如果可以被机器判定，正确做法是**同时**存在两处：
+When a principle is machine-decidable, the correct arrangement keeps it in two
+places:
 
-| 位置 | 内容 | 作用 |
+| Location | Content | Role |
 |:--|:--|:--|
-| 内容层（本项目的 PRINCIPLES） | 规则原文 + 理由 + 例外 | 源；人能读、能审计、能解释"为什么" |
-| 执行点（hook / lint / 门） | 可判定的谓词 | 锁；不依赖自觉 |
+| Content layer (PRINCIPLES here) | Rule text with its reason and exceptions | Source; readable, auditable, explains why |
+| Enforcement point (hook, linter, gate) | A decidable predicate | Lock; does not rely on compliance |
 
-**内容层是源，门是附加的锁。** 用门取代内容层会得到一个能拦截但无法解释的系统：
-有人在被拦下时问"为什么不行"，没有任何地方能回答。
+**The content layer is the source and the gate is an attached lock.** Replacing
+the content layer with a gate produces a system that can block but cannot
+explain: when someone stopped by it asks why, nothing can answer.
 
-反过来，只有内容层没有门，规则依赖自觉——这是可以接受的，只要那天的损失
-能被人看见。
+The reverse arrangement — content without a gate — relies on compliance. That is
+acceptable as long as the loss from a violation is visible.
 
-## 4. 适用前提
+## 4. Preconditions
 
-astra-norma 假设三件事：
+astra-norma assumes three things:
 
-1. **规则可以按适用范围分类。** 如果绝大部分规则都没法说出"什么时候适用"，
-   那作用域模型会成为负担，不如一份常驻文件。
-2. **宿主能在每轮调用前求值。** 需要修改上下文装配的接入点。
-3. **规则的规模在可控范围内。** 作用是替代"全量常驻"造成的稀释，不是替代检索。
-   规则集增长到靠检索更划算时，说明其中混进了本该属于知识库的内容。
+1. **Rules can be classified by where they apply.** If most rules cannot say when
+   they apply, the scope model becomes a burden compared with one resident file.
+2. **The host can evaluate before every turn.** This requires an access point
+   into context assembly.
+3. **The rule set stays within a workable size.** Its purpose is to replace the
+   dilution caused by keeping everything resident, not to replace retrieval. A
+   rule set that grows to where retrieval is cheaper contains content that
+   belongs in a knowledge base.
 
-## 5. 它不解决的问题
+## 5. What it does not solve
 
-| 问题 | 说明 |
+| Problem | Note |
 |:--|:--|
-| 规则写得对不对 | 语义质量问题，只能靠评审与实测 |
-| 活跃作用域判得准不准 | adapter 的责任，本项目只接收结果 |
-| 规则有没有被真正遵守 | 注入只保证"在场"，不保证"执行" |
-| 规则集是否已经过时 | 需要定期审计；缺说明文字时会有警告提示 |
+| Whether a rule is well written | A semantic quality question answered by review and measurement |
+| Whether active scopes are determined correctly | The adapter's responsibility; this project only consumes the result |
+| Whether a rule is actually followed | Injection guarantees presence, not execution |
+| Whether the rule set has aged | Needs periodic audit; missing descriptions raise a warning |
 
-**注入保证的是可达性，不是遵守。** 一条规则被正确注入而模型没有照做，属于另一个
-问题（表达不清、上下文干扰、或判断能力不足），需要不同的手段处理。把它当作
-norma 的缺陷会导致无解的技术方案。
+**Injection guarantees reachability, not compliance.** A rule correctly injected
+but not followed is a separate problem — unclear expression, context interference
+or insufficient judgement — and needs different means. Treating it as a norma
+defect leads to technical solutions to a problem that is not technical.
