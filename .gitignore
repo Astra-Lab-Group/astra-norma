@@ -1,0 +1,19 @@
+# IDE
+.idea/
+.vscode/
+*.swp
+*~
+
+# Build output
+dist/
+build/
+*.egg-info/
+__pycache__/
+.guix/
+
+# Environment
+.env
+.venv/
+
+# Agent local instructions (private layer — never published)
+AGENTS.local.md
