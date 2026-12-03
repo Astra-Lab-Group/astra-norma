@@ -10,11 +10,20 @@ This lives in a script rather than inline in the workflow because the same decis
 needed by a manual publish, and two copies of it drift - one of them ends up publishing
 an alpha to `latest`, which is the failure this prevents.
 
-Usage: publish-dist-tag.py <version>   -> prints `next` or `latest`
+Usage:
+  publish-dist-tag.py <version>        decide from an explicit version
+  publish-dist-tag.py --from <file>     read the version out of a package.json
+
+The `--from` form exists so a caller never has to nest a command substitution inside
+another one. The first version of the release workflow did exactly that, and the
+quoting did not survive the round trip through the workflow file - the job died with
+`unexpected EOF while looking for matching` before npm was ever invoked.
 """
 from __future__ import annotations
 
+import json
 import sys
+from pathlib import Path
 
 # A pre-release marker in either ecosystem's spelling: npm's `0.1.0-alpha.1`, PEP 440's
 # `0.1.0a1` / `0.1.0rc1` / `0.1.0.dev1`. `-` and a trailing non-final segment both
@@ -46,8 +55,18 @@ def dist_tag(version: str) -> str:
 
 
 def main(argv: list[str]) -> int:
+    if len(argv) == 3 and argv[1] == "--from":
+        path = Path(argv[2])
+        try:
+            version = str(json.loads(path.read_text(encoding="utf-8"))["version"])
+        except (OSError, KeyError, json.JSONDecodeError) as error:
+            print(f"cannot read a version from {path}: {error}", file=sys.stderr)
+            return 2
+        print(dist_tag(version))
+        return 0
+
     if len(argv) != 2:
-        print("usage: publish-dist-tag.py <version>", file=sys.stderr)
+        print("usage: publish-dist-tag.py <version> | --from <file>", file=sys.stderr)
         return 2
     print(dist_tag(argv[1]))
     return 0

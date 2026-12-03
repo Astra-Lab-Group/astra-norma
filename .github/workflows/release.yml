@@ -201,14 +201,14 @@ jobs:
       # `scripts/publish-dist-tag.py` because a manual publish needs the same rule.
       - name: Publish the core
         run: |
-          tag="$(python3 scripts/publish-dist-tag.py "$(node -p 'require("./package.json").version")")"
+          tag="$(python3 scripts/publish-dist-tag.py --from package.json)"
           echo "publishing core to dist-tag $tag"
           guix shell -L .guix -m .guix/manifest.scm -- \
             npm publish --tag "$tag"
 
       - name: Publish the adapter
         run: |
-          tag="$(python3 scripts/publish-dist-tag.py "$(node -p 'require("./adapters/dsh/package.json").version")")"
+          tag="$(python3 scripts/publish-dist-tag.py --from adapters/dsh/package.json)"
           echo "publishing adapter to dist-tag $tag"
           guix shell -L .guix -m .guix/manifest.scm -- \
             sh -c "cd adapters/dsh && npm publish --tag $tag"
