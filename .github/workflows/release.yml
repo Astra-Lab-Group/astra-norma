@@ -58,6 +58,15 @@ jobs:
       image: ghcr.io/zhen-linhuo/reproducible-executors/executor-guixsd:latest
       options: --privileged
       env:
+        # Guile derives a port's encoding from LANG, and without a UTF-8 name it decodes
+        # every source file as ASCII - the three Chinese assertions in `tests/core.scm`
+        # then compare against U+FFFD. Reproduced locally with `LC_ALL=C`: same three
+        # failures. `locale -a` in this image lists only C and POSIX, and that is fine -
+        # Guile needs the encoding name, not a compiled locale archive.
+        LANG: C.UTF-8
+        # LC_ALL is set as well: it outranks LANG, and the image may carry one of its
+        # own. Setting only LANG would be silently ignored if it does.
+        LC_ALL: C.UTF-8
         SSL_CERT_FILE: /run/current-system/profile/etc/ssl/certs/ca-certificates.crt
         SSL_CERT_DIR: /run/current-system/profile/etc/ssl/certs
         CURL_CA_BUNDLE: /run/current-system/profile/etc/ssl/certs/ca-certificates.crt
@@ -114,6 +123,15 @@ jobs:
       image: ghcr.io/zhen-linhuo/reproducible-executors/executor-guixsd:latest
       options: --privileged
       env:
+        # Guile derives a port's encoding from LANG, and without a UTF-8 name it decodes
+        # every source file as ASCII - the three Chinese assertions in `tests/core.scm`
+        # then compare against U+FFFD. Reproduced locally with `LC_ALL=C`: same three
+        # failures. `locale -a` in this image lists only C and POSIX, and that is fine -
+        # Guile needs the encoding name, not a compiled locale archive.
+        LANG: C.UTF-8
+        # LC_ALL is set as well: it outranks LANG, and the image may carry one of its
+        # own. Setting only LANG would be silently ignored if it does.
+        LC_ALL: C.UTF-8
         SSL_CERT_FILE: /run/current-system/profile/etc/ssl/certs/ca-certificates.crt
         SSL_CERT_DIR: /run/current-system/profile/etc/ssl/certs
         CURL_CA_BUNDLE: /run/current-system/profile/etc/ssl/certs/ca-certificates.crt
