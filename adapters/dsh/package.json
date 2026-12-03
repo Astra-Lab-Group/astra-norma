@@ -1,7 +1,7 @@
 {
   "name": "@astra-lab-group/astra-norma-dsh",
   "version": "0.1.0",
-  "description": "Scope-aware delivery of engineering principles, as a Cordis plugin for DeepSeek Harness.",
+  "description": "Scope-aware delivery of engineering principles, as a Cordis plugin for Astra Harness.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
