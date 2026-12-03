@@ -16,9 +16,8 @@
 
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { fileURLToPath } from 'node:url'
-import { dirname, resolve } from 'node:path'
-import { existsSync } from 'node:fs'
+import { resolveCoreRoot } from './core-lookup'
+import { resolve } from 'node:path'
 
 const run = promisify(execFile)
 
@@ -77,31 +76,7 @@ export const inject = ['systemPrompt']
 /** Section name; a duplicate registration in the same scope throws, so it is unique. */
 const SECTION = 'norma:principles'
 
-/**
- * Where the repository sits.
- *
- * Resolved by walking up until `bin/norma` is found, not by counting `..`:
- * the source entry is at `adapters/dsh/src/` and the built one at
- * `adapters/dsh/lib/`, so a fixed depth is correct for exactly one of them.
- * `NORMA_ROOT` overrides the walk when the repository is elsewhere.
- */
-function findRepoRoot(): string {
-  const override = process.env.NORMA_ROOT
-  if (override !== undefined && override !== '') return resolve(override)
-
-  let candidate = dirname(fileURLToPath(import.meta.url))
-  for (let depth = 0; depth < 8; depth += 1) {
-    if (existsSync(resolve(candidate, 'bin', 'norma'))) return candidate
-    const parent = dirname(candidate)
-    if (parent === candidate) break
-    candidate = parent
-  }
-  // Nothing found: fall back to the package root so a caller still sees a
-  // stable, diagnosable path rather than the filesystem root.
-  return resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-}
-
-const REPO_ROOT = findRepoRoot()
+const REPO_ROOT = resolveCoreRoot()
 
 /** The repository root this adapter resolves its CLI against. */
 export function repoRoot(): string {
