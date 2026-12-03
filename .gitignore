@@ -12,7 +12,6 @@ lib/
 build/
 *.egg-info/
 __pycache__/
-.guix/
 .lib/
 *.go
 .goal/
