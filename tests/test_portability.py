@@ -68,6 +68,15 @@ def hermes_context(state: Path) -> str:
     return json.loads(completed.stdout).get("context", "")
 
 
+class AdapterNotBuilt(RuntimeError):
+    """The DSH adapter has not been built, so its half of the parity check cannot run.
+
+    Kept distinct from a probe that ran and failed: skipping on either one reported
+    green while a broken build went untested, which is how a package that could not
+    even be imported reached the registry.
+    """
+
+
 DSH_PROBE = """
 const { pathToFileURL } = await import('node:url')
 const module = await import(pathToFileURL(process.env.DSH_MODULE).href)
@@ -99,7 +108,9 @@ def dsh_context(state: Path, declared: str | None = None) -> str:
     """The DSH section text, through the built plugin when one exists."""
     module = DSH / "lib" / "index.js"
     if not module.exists():
-        raise RuntimeError(f"build the DSH adapter first: pnpm --dir {DSH} build")
+        raise AdapterNotBuilt(
+            f"build the DSH adapter first: pnpm --dir {DSH} build"
+        )
     env = {**environment(state), "DSH_MODULE": str(module)}
     if declared:
         env["DSH_DECLARE"] = declared
@@ -157,7 +168,10 @@ def main() -> int:
 
         try:
             dsh_undeclared = dsh_context(state / "dsh")
-        except RuntimeError as error:
+        except AdapterNotBuilt as error:
+            # Only an unbuilt adapter is skipped. A probe that ran and failed falls
+            # through to the outer handler and fails the run, because a green suite
+            # that never loaded the module is the failure this distinguishes.
             print(f"SKIP the DSH half: {error}", file=sys.stderr)
             print(f"{case.passed + case.failed} checks, {case.failed} failure(s)")
             return 0 if case.failed == 0 else 1

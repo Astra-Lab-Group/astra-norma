@@ -11,7 +11,7 @@ importers:
   adapters/dsh:
     dependencies:
       '@astra-lab-group/astra-norma-core':
-        specifier: ^0.1.0-alpha.6
+        specifier: ^0.1.0-alpha.7
         version: link:../..
     devDependencies:
       '@types/node':

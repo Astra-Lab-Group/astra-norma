@@ -16,7 +16,7 @@
 
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { resolveCoreRoot } from './core-lookup'
+import { resolveCoreRoot } from './core-lookup.js'
 import { resolve } from 'node:path'
 
 const run = promisify(execFile)
