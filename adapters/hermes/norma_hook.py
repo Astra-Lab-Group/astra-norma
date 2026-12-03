@@ -24,16 +24,26 @@ DEFAULT_DIR = Path.home() / ".hermes" / "norma"
 
 
 def norma_root() -> Path:
-    """The repository holding bin/norma and src/.
+    """The directory holding bin/norma and src/.
 
-    Resolved from this file's own location so the adapter works wherever the
-    repository is checked out. The adapter lives one directory below the root
-    (adapters/hermes/), so the root is two levels up — a move within the
-    repository must update this, or every call lands on the wrong path.
+    Two layouts put this file in different places relative to the core: in a checkout
+    the core is the repository root, two levels up; installed from a wheel it is this
+    file's own directory, where `bin` and `src` were force-included. Both are tried and
+    the one that holds the core is returned, so neither layout needs a special case.
+
+    `NORMA_ROOT` overrides the search, for a host that keeps the core elsewhere.
     """
-    default = Path(__file__).resolve().parents[2]
-    return Path(os.environ.get("NORMA_ROOT", default))
+    override = os.environ.get("NORMA_ROOT")
+    if override:
+        return Path(override)
 
+    here = Path(__file__).resolve().parent
+    for candidate in (here, here.parents[1] if len(here.parents) > 1 else here):
+        if (candidate / "bin" / "norma").exists():
+            return candidate
+    # Nothing found: report where this file is rather than a directory that merely
+    # looks like an ancestor, so the failure names a real path.
+    return here
 
 def norma_command() -> list[str]:
     """How to invoke the CLI on this machine."""

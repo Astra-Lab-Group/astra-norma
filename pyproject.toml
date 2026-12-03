@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "astra-norma"
+version = "0.1.0"
+description = "Scope-aware delivery of engineering principles to AI agents."
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+hermes = []
+
+# No console scripts. Hermes runs the two hooks as files named in a profile's
+# config.yaml, so what matters is where they land and that they keep their names -
+# not a module entry point. `norma-inject.py` is not a valid module name either, and
+# forcing it into one would rename the file the configuration points at.
+[tool.hatch.build.targets.wheel]
+# Nothing is selected by default: the hooks live in adapters/hermes/ and the core in
+# bin/ and src/ is Guile rather than Python, so neither is inside a package directory.
+only-include = []
+
+# Mapped, not moved. The repository keeps adapters/<host>/ as the shape both adapters
+# share, and the wheel presents those files under the name the package installs as.
+[tool.hatch.build.targets.wheel.force-include]
+"adapters/hermes" = "astra_norma"
+"bin" = "astra_norma/bin"
+"src" = "astra_norma/src"
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "adapters/hermes",
+  "bin",
+  "src",
+  "README.md",
+  "LICENSE",
+]
