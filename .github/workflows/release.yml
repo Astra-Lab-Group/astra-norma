@@ -142,15 +142,25 @@ jobs:
       # The OIDC token arrives from the runner's environment; no NODE_AUTH_TOKEN is
       # set here on purpose - a stored token would outlive the job and be the thing
       # this whole approach exists to avoid.
+      #
+      # The dist-tag is chosen from the version rather than left to the default. npm
+      # refuses to publish a pre-release without an explicit `--tag`, and a plain
+      # publish would otherwise move `latest` onto an alpha - so an alpha, beta or rc
+      # goes to `next`, and only a final version claims `latest`. The decision lives in
+      # `scripts/publish-dist-tag.py` because a manual publish needs the same rule.
       - name: Publish the core
         run: |
+          tag="$(python3 scripts/publish-dist-tag.py "$(node -p 'require("./package.json").version")")"
+          echo "publishing core to dist-tag $tag"
           guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
-            npm publish
+            npm publish --tag "$tag"
 
       - name: Publish the adapter
         run: |
+          tag="$(python3 scripts/publish-dist-tag.py "$(node -p 'require("./adapters/dsh/package.json").version")")"
+          echo "publishing adapter to dist-tag $tag"
           guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
-            sh -c 'cd adapters/dsh && npm publish'
+            sh -c "cd adapters/dsh && npm publish --tag $tag"
 
       - uses: actions/upload-artifact@v4
         with:

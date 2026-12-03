@@ -3,14 +3,21 @@
 # would be read only while that directory is the install root, and the adapter
 # is installed from here.
 #
-# `packages` names both halves of the release. The adapter depends on the core
-# through the workspace protocol, which links the local copy during development
-# and is rewritten to a plain version range on publish - so the two packages
-# keep a real version constraint between them without needing the core to be
-# on a registry first.
+# `packages` names both halves of the release. The adapter depends on the core by
+# a plain version range, and `linkWorkspacePackages` below makes pnpm link the local
+# copy whenever that range matches - so development needs no registry, and the
+# published manifest already says what npm understands.
 packages:
   - "."
   - "adapters/dsh"
 
 allowBuilds:
   esbuild: true
+
+# Link the workspace copy of a dependency when its version satisfies the declared
+# range. Without this pnpm would only link through the `workspace:` protocol, and
+# that protocol does not survive `npm publish` - npm does not know it, so the
+# published manifest would say `workspace:^0.1.0-alpha.1` and every install of the
+# package would fail. A plain range plus this setting links locally and publishes
+# in a form npm understands, which is one fact instead of two that must agree.
+linkWorkspacePackages: true

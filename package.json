@@ -1,6 +1,6 @@
 {
   "name": "@astra-lab-group/astra-norma-core",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.1",
   "description": "Scope-aware delivery of engineering principles \u2014 the host-independent core: the vocabulary, the rules, and the command line.",
   "type": "module",
   "bin": {
