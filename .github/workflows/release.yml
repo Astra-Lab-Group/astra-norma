@@ -17,6 +17,15 @@ name: release
 # cannot reach the internal forge that carries the fleet's copy), and Guix cannot
 # find it without being told where to look.
 #
+# The job does not run `guix time-machine -C .guix/channels.scm`. That was the first
+# version and it spent thirty-two minutes failing to build Guix: the pinned commit
+# has no substitute on the official servers, so time-machine compiles the daemon from
+# source, and the build failed inside the executor image. The image already carries a
+# Guix built from that same commit (`1.5.0-7.5ceffb6`), so the pin is honoured by the
+# image rather than re-derived per run - and a runner that cannot serve the fleet's
+# substitutes has no other way to get there. `.guix/channels.scm` stays for local use,
+# where the fleet cache makes the pin work.
+#
 # npm is published from the build job rather than a separate one: the adapter's
 # tarball ships `lib/`, which exists only after `pnpm run build`, and a publishing
 # job that started from a fresh checkout would upload a package whose `lib/` is
@@ -44,7 +53,7 @@ jobs:
   verify:
     name: Refuse a tag that disagrees with the code
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     container:
       image: ghcr.io/zhen-linhuo/reproducible-executors/executor-guixsd:latest
       options: --privileged
@@ -78,14 +87,14 @@ jobs:
 
       - name: The gates pass in the declared toolchain
         run: |
-          guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
+          guix shell -L .guix -m .guix/manifest.scm -- \
             make check
 
   build-and-publish-npm:
     name: Build, then publish the npm packages core-first
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write # OIDC trusted publishing; no npm token
@@ -123,7 +132,7 @@ jobs:
       # core on a registry it has not reached yet.
       - name: Build the adapter
         run: |
-          guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
+          guix shell -L .guix -m .guix/manifest.scm -- \
             sh -c 'pnpm install --frozen-lockfile && pnpm --filter @astra-lab-group/astra-norma-dsh run build'
 
       # The two registries get their own directories. `uv build` refuses to write into a
@@ -134,7 +143,7 @@ jobs:
       # `npm pack` fails with ENOENT on a missing destination.
       - name: Build the distributions
         run: |
-          guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
+          guix shell -L .guix -m .guix/manifest.scm -- \
             sh -c 'mkdir -p dist/npm dist/py && npm pack . --pack-destination dist/npm && npm pack ./adapters/dsh --pack-destination dist/npm && uv build --out-dir dist/py'
 
       # Core first: the adapter's tarball declares the core as a dependency, so the
@@ -152,14 +161,14 @@ jobs:
         run: |
           tag="$(python3 scripts/publish-dist-tag.py "$(node -p 'require("./package.json").version")")"
           echo "publishing core to dist-tag $tag"
-          guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
+          guix shell -L .guix -m .guix/manifest.scm -- \
             npm publish --tag "$tag"
 
       - name: Publish the adapter
         run: |
           tag="$(python3 scripts/publish-dist-tag.py "$(node -p 'require("./adapters/dsh/package.json").version")")"
           echo "publishing adapter to dist-tag $tag"
-          guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
+          guix shell -L .guix -m .guix/manifest.scm -- \
             sh -c "cd adapters/dsh && npm publish --tag $tag"
 
       - uses: actions/upload-artifact@v4
@@ -172,7 +181,7 @@ jobs:
     name: Publish to PyPI
     needs: build-and-publish-npm
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     environment: pypi
     permissions:
       id-token: write # trusted publishing to PyPI; no API token
