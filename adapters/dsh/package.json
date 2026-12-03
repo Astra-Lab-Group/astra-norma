@@ -28,5 +28,9 @@
   },
   "dependencies": {
     "@astra-lab-group/astra-norma-core": "workspace:^0.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Astra-Lab-Group/astra-norma.git"
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "@astra-lab-group/astra-norma-core",
   "version": "0.1.0",
-  "description": "Scope-aware delivery of engineering principles — the host-independent core: the vocabulary, the rules, and the command line.",
+  "description": "Scope-aware delivery of engineering principles \u2014 the host-independent core: the vocabulary, the rules, and the command line.",
   "type": "module",
   "bin": {
     "norma": "bin/norma"
@@ -10,5 +10,9 @@
     "bin",
     "src"
   ],
-  "license": "AGPL-3.0-or-later"
+  "license": "AGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Astra-Lab-Group/astra-norma.git"
+  }
 }

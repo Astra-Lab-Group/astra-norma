@@ -3,29 +3,30 @@ name: release
 # Publishing is driven by a tag and nothing else: no manual dispatch, no run from a
 # branch. A tag pushed by mistake cannot be retracted - PyPI and npm both reserve a
 # version for good - so the first job refuses one that does not agree with the code,
-# and the second publishes only what the first accepted.
+# and nothing publishes unless that job passed.
 #
-# Every tool in both jobs comes from `.guix/manifest.scm`. Nothing is installed by an
-# action: `setup-node`, `setup-python` and `pnpm/action-setup` each download a binary
-# onto the runner, which is a second, unrecorded source of the same version the
-# manifest already pins - a package could then be built against one node and tested
-# against another. The manifest names them once, so a local
+# Every tool comes from `.guix/manifest.scm`. Nothing is installed by an action:
+# `setup-node`, `setup-python` and `pnpm/action-setup` each download a binary onto the
+# runner, which is a second, unrecorded source of the same version the manifest
+# already pins - a package could then be built against one node and tested against
+# another. The manifest names them once, so a local
 # `guix shell -L .guix -m .guix/manifest.scm` is the same environment a job gets.
 #
 # `-L .guix` is required rather than optional. `.guix/pnpm.scm` is a module this
 # repository carries (pnpm is not in the Guix channel set, and a GitHub-hosted job
 # cannot reach the internal forge that carries the fleet's copy), and Guix cannot
-# find it without being told where to look: without `-L` the manifest fails with
-# `Module named (pnpm) has no public interface`, which names a module rather than
-# the missing path.
+# find it without being told where to look.
 #
-# The adapter declares the core as a dependency, so the two npm packages are
-# published in that order: the adapter's tarball names a version the registry has
-# to be able to resolve, and publishing them together would race the registry's own
-# processing of the first. The adapter installs with `pnpm --frozen-lockfile`
-# because its lockfile is `pnpm-lock.yaml`; installing without it re-resolves the
-# tree, which is both slower and the path that hits npm's peer-edge crash on a stale
-# tree.
+# npm is published from the build job rather than a separate one: the adapter's
+# tarball ships `lib/`, which exists only after `pnpm run build`, and a publishing
+# job that started from a fresh checkout would upload a package whose `lib/` is
+# missing. The two registries are still separate jobs, so one failing does not hide
+# the other's result.
+#
+# npm publishes with OIDC trusted publishing rather than a stored token: there is no
+# long-lived credential to leak or rotate, and the identity allowed to publish is the
+# workflow named on npmjs.com. That requires `id-token: write`, and it requires each
+# package's `repository.url` to name this repository exactly - npm compares them.
 
 on:
   push:
@@ -33,7 +34,7 @@ on:
       - "v*"
 
 permissions:
-  contents: write # the release and its assets
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -80,16 +81,29 @@ jobs:
           guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
             make check
 
-  publish:
-    name: Publish packages and attach the tarballs
+  build-and-publish-npm:
+    name: Build, then publish the npm packages core-first
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment: pypi
+    timeout-minutes: 45
     permissions:
-      contents: write
-      id-token: write # trusted publishing to PyPI; no API token
+      contents: read
+      id-token: write # OIDC trusted publishing; no npm token
+    container:
+      image: ghcr.io/zhen-linhuo/reproducible-executors/executor-guixsd:latest
+      options: --privileged
+      env:
+        SSL_CERT_FILE: /run/current-system/profile/etc/ssl/certs/ca-certificates.crt
+        SSL_CERT_DIR: /run/current-system/profile/etc/ssl/certs
+        CURL_CA_BUNDLE: /run/current-system/profile/etc/ssl/certs/ca-certificates.crt
+        GIT_SSL_CAINFO: /run/current-system/profile/etc/ssl/certs/ca-certificates.crt
+        GIT_CONFIG_COUNT: "1"
+        GIT_CONFIG_KEY_0: safe.directory
+        GIT_CONFIG_VALUE_0: "*"
     steps:
+      - name: Put the system profile on PATH
+        run: echo "/run/current-system/profile/bin" >> "$GITHUB_PATH"
+
       - uses: actions/checkout@v4
 
       - name: Start the Guix daemon
@@ -103,46 +117,79 @@ jobs:
           kill -0 %1
           [ -S /var/guix/daemon-socket/socket ]
 
-      # The token reaches the shell through the environment, not through `.npmrc`:
-      # a credential in a tracked file is a credential in the repository, and the
-      # `.npmrc` here only maps the scope to the registry. The install runs at the
-      # workspace root, not in the adapter: the workspace declares both packages and
-      # the adapter's dependency on the core resolves to `link:../..` there, while a
-      # install inside `adapters/dsh` would look for the core on a registry it has
-      # not reached yet.
+      # The install runs at the workspace root, not in the adapter: the workspace
+      # declares both packages and the adapter's dependency on the core resolves to
+      # `link:../..` there, while an install inside `adapters/dsh` would look for the
+      # core on a registry it has not reached yet.
       - name: Build the adapter
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
             sh -c 'pnpm install --frozen-lockfile && pnpm --filter @astra-lab-group/astra-norma-dsh run build'
 
+      # The two registries get their own directories. `uv build` refuses to write into a
+      # directory that already holds a file it did not produce, and PyPI's upload action
+      # takes a directory rather than a file list - so sharing one directory would need
+      # a filter on both sides, and a filter is the thing that silently drops an
+      # artifact when a name changes. Both tools need the directory to exist first:
+      # `npm pack` fails with ENOENT on a missing destination.
       - name: Build the distributions
         run: |
           guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
-            sh -c 'npm pack . --pack-destination dist && npm pack ./adapters/dsh --pack-destination dist && uv build --out-dir dist'
+            sh -c 'mkdir -p dist/npm dist/py && npm pack . --pack-destination dist/npm && npm pack ./adapters/dsh --pack-destination dist/npm && uv build --out-dir dist/py'
 
-      # Core first: the adapter's tarball declares it as a dependency, so the registry
-      # has to be able to resolve that version when the second publish lands.
+      # Core first: the adapter's tarball declares the core as a dependency, so the
+      # registry has to be able to resolve that version when the second publish lands.
+      # The OIDC token arrives from the runner's environment; no NODE_AUTH_TOKEN is
+      # set here on purpose - a stored token would outlive the job and be the thing
+      # this whole approach exists to avoid.
       - name: Publish the core
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
             npm publish
 
       - name: Publish the adapter
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
             sh -c 'cd adapters/dsh && npm publish'
 
-      - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distributions
+          path: dist/**
+          if-no-files-found: error
 
-      - name: Create the release with the tarballs
-        uses: softprops/action-gh-release@v2
+  publish-pypi:
+    name: Publish to PyPI
+    needs: build-and-publish-npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: pypi
+    permissions:
+      id-token: write # trusted publishing to PyPI; no API token
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: dist
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/py
+
+  release:
+    name: Attach the tarballs to the release
+    needs: publish-pypi
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: dist
+
+      - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
           generate_release_notes: true
