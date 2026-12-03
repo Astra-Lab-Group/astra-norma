@@ -82,6 +82,18 @@ jobs:
           kill -0 %1
           [ -S /var/guix/daemon-socket/socket ]
 
+      # The image ships Guix but leaves the substitute ACL empty, so every substitute is
+      # rejected as unauthenticated and the job compiles instead. Measured: a run that
+      # spent its whole budget building Rust crates for `uv`. The signing keys ship with
+      # the guix package itself, and authorizing them lets the daemon use the mirrors the
+      # previous step configured.
+      - name: Authorize the substitute servers
+        run: |
+          for k in /gnu/store/*-guix-[0-9]*/share/guix/*.pub; do
+            [ -f "$k" ] || continue
+            guix archive --authorize < "$k"
+          done
+
       - name: The tag names a version every package carries
         run: python3 scripts/check-tag.py "${GITHUB_REF_NAME}"
 
@@ -125,6 +137,18 @@ jobs:
           done
           kill -0 %1
           [ -S /var/guix/daemon-socket/socket ]
+
+      # The image ships Guix but leaves the substitute ACL empty, so every substitute is
+      # rejected as unauthenticated and the job compiles instead. Measured: a run that
+      # spent its whole budget building Rust crates for `uv`. The signing keys ship with
+      # the guix package itself, and authorizing them lets the daemon use the mirrors the
+      # previous step configured.
+      - name: Authorize the substitute servers
+        run: |
+          for k in /gnu/store/*-guix-[0-9]*/share/guix/*.pub; do
+            [ -f "$k" ] || continue
+            guix archive --authorize < "$k"
+          done
 
       # The install runs at the workspace root, not in the adapter: the workspace
       # declares both packages and the adapter's dependency on the core resolves to

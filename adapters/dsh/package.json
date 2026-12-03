@@ -1,6 +1,6 @@
 {
   "name": "@astra-lab-group/astra-norma-dsh",
-  "version": "0.1.0-alpha.3",
+  "version": "0.1.0-alpha.4",
   "description": "Scope-aware delivery of engineering principles, as a Cordis plugin for Astra Harness.",
   "type": "module",
   "main": "lib/index.js",
@@ -27,7 +27,7 @@
     ]
   },
   "dependencies": {
-    "@astra-lab-group/astra-norma-core": "^0.1.0-alpha.3"
+    "@astra-lab-group/astra-norma-core": "^0.1.0-alpha.4"
   },
   "repository": {
     "type": "git",
