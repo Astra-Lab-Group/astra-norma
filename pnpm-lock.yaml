@@ -6,7 +6,13 @@ settings:
 
 importers:
 
-  .:
+  .: {}
+
+  adapters/dsh:
+    dependencies:
+      '@astra-lab-group/astra-norma-core':
+        specifier: workspace:^0.1.0
+        version: link:../..
     devDependencies:
       '@types/node':
         specifier: 24.10.1

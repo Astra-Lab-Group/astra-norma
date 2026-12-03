@@ -1,0 +1,16 @@
+# The workspace root. pnpm reads configuration from this file, so the build
+# allow-list lives here rather than in a package: a nested pnpm-workspace.yaml
+# would be read only while that directory is the install root, and the adapter
+# is installed from here.
+#
+# `packages` names both halves of the release. The adapter depends on the core
+# through the workspace protocol, which links the local copy during development
+# and is rewritten to a plain version range on publish - so the two packages
+# keep a real version constraint between them without needing the core to be
+# on a registry first.
+packages:
+  - "."
+  - "adapters/dsh"
+
+allowBuilds:
+  esbuild: true

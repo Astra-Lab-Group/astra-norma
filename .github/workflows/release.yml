@@ -1,0 +1,148 @@
+name: release
+
+# Publishing is driven by a tag and nothing else: no manual dispatch, no run from a
+# branch. A tag pushed by mistake cannot be retracted - PyPI and npm both reserve a
+# version for good - so the first job refuses one that does not agree with the code,
+# and the second publishes only what the first accepted.
+#
+# Every tool in both jobs comes from `.guix/manifest.scm`. Nothing is installed by an
+# action: `setup-node`, `setup-python` and `pnpm/action-setup` each download a binary
+# onto the runner, which is a second, unrecorded source of the same version the
+# manifest already pins - a package could then be built against one node and tested
+# against another. The manifest names them once, so a local
+# `guix shell -L .guix -m .guix/manifest.scm` is the same environment a job gets.
+#
+# `-L .guix` is required rather than optional. `.guix/pnpm.scm` is a module this
+# repository carries (pnpm is not in the Guix channel set, and a GitHub-hosted job
+# cannot reach the internal forge that carries the fleet's copy), and Guix cannot
+# find it without being told where to look: without `-L` the manifest fails with
+# `Module named (pnpm) has no public interface`, which names a module rather than
+# the missing path.
+#
+# The adapter declares the core as a dependency, so the two npm packages are
+# published in that order: the adapter's tarball names a version the registry has
+# to be able to resolve, and publishing them together would race the registry's own
+# processing of the first. The adapter installs with `pnpm --frozen-lockfile`
+# because its lockfile is `pnpm-lock.yaml`; installing without it re-resolves the
+# tree, which is both slower and the path that hits npm's peer-edge crash on a stale
+# tree.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write # the release and its assets
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false # a publish in flight must not be cancelled mid-upload
+
+jobs:
+  verify:
+    name: Refuse a tag that disagrees with the code
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: ghcr.io/zhen-linhuo/reproducible-executors/executor-guixsd:latest
+      options: --privileged
+      env:
+        SSL_CERT_FILE: /run/current-system/profile/etc/ssl/certs/ca-certificates.crt
+        SSL_CERT_DIR: /run/current-system/profile/etc/ssl/certs
+        CURL_CA_BUNDLE: /run/current-system/profile/etc/ssl/certs/ca-certificates.crt
+        GIT_SSL_CAINFO: /run/current-system/profile/etc/ssl/certs/ca-certificates.crt
+        GIT_CONFIG_COUNT: "1"
+        GIT_CONFIG_KEY_0: safe.directory
+        GIT_CONFIG_VALUE_0: "*"
+    steps:
+      - name: Put the system profile on PATH
+        run: echo "/run/current-system/profile/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v4
+
+      - name: Start the Guix daemon
+        run: |
+          SUBS="https://mirrors.sjtug.sjtu.edu.cn/guix https://mirror.sjtu.edu.cn/guix/ https://substitutes.nonguix.org https://hydra-guix-129.guix.gnu.org https://bordeaux.guix.gnu.org https://ci.guix.gnu.org https://mirrors.sjtug.sjtu.edu.cn/guix-bordeaux"
+          guix-daemon --build-users-group=guixbuild --substitute-urls="$SUBS" >/tmp/guix-daemon.log 2>&1 < /dev/null &
+          for i in $(seq 1 30); do
+            [ -S /var/guix/daemon-socket/socket ] && kill -0 %1 2>/dev/null && break
+            sleep 1
+          done
+          kill -0 %1
+          [ -S /var/guix/daemon-socket/socket ]
+
+      - name: The tag names a version every package carries
+        run: python3 scripts/check-tag.py "${GITHUB_REF_NAME}"
+
+      - name: The gates pass in the declared toolchain
+        run: |
+          guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
+            make check
+
+  publish:
+    name: Publish packages and attach the tarballs
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: pypi
+    permissions:
+      contents: write
+      id-token: write # trusted publishing to PyPI; no API token
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start the Guix daemon
+        run: |
+          SUBS="https://mirrors.sjtug.sjtu.edu.cn/guix https://mirror.sjtu.edu.cn/guix/ https://substitutes.nonguix.org https://hydra-guix-129.guix.gnu.org https://bordeaux.guix.gnu.org https://ci.guix.gnu.org https://mirrors.sjtug.sjtu.edu.cn/guix-bordeaux"
+          guix-daemon --build-users-group=guixbuild --substitute-urls="$SUBS" >/tmp/guix-daemon.log 2>&1 < /dev/null &
+          for i in $(seq 1 30); do
+            [ -S /var/guix/daemon-socket/socket ] && kill -0 %1 2>/dev/null && break
+            sleep 1
+          done
+          kill -0 %1
+          [ -S /var/guix/daemon-socket/socket ]
+
+      # The token reaches the shell through the environment, not through `.npmrc`:
+      # a credential in a tracked file is a credential in the repository, and the
+      # `.npmrc` here only maps the scope to the registry. The install runs at the
+      # workspace root, not in the adapter: the workspace declares both packages and
+      # the adapter's dependency on the core resolves to `link:../..` there, while a
+      # install inside `adapters/dsh` would look for the core on a registry it has
+      # not reached yet.
+      - name: Build the adapter
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
+            sh -c 'pnpm install --frozen-lockfile && pnpm --filter @astra-lab-group/astra-norma-dsh run build'
+
+      - name: Build the distributions
+        run: |
+          guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
+            sh -c 'npm pack . --pack-destination dist && npm pack ./adapters/dsh --pack-destination dist && uv build --out-dir dist'
+
+      # Core first: the adapter's tarball declares it as a dependency, so the registry
+      # has to be able to resolve that version when the second publish lands.
+      - name: Publish the core
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
+            npm publish
+
+      - name: Publish the adapter
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          guix time-machine -C .guix/channels.scm -- shell -L .guix -m .guix/manifest.scm -- \
+            sh -c 'cd adapters/dsh && npm publish'
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+      - name: Create the release with the tarballs
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

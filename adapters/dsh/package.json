@@ -27,6 +27,6 @@
     ]
   },
   "dependencies": {
-    "@astra-lab-group/astra-norma-core": "0.1.0"
+    "@astra-lab-group/astra-norma-core": "workspace:^0.1.0"
   }
 }
