@@ -1,0 +1,50 @@
+name: ci
+
+# The pull-request gate. `main` requires a status check named `build`, and this is the
+# workflow that produces it - without this file the requirement can never be satisfied,
+# so every pull request is unmergeable and `git push` to main needs an admin override.
+#
+# `scripts/ci/gates.sh` is the single definition of what the gate runs; the release
+# workflow calls the same script, so a gate cannot exist here and be missing at release.
+#
+# This workflow does not need the repository variable that names the executor image
+# (see `release.yml`): it runs the same image, so it reads the same variable.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: ${{ vars.EXECUTOR_IMAGE }}
+      options: --privileged
+      env:
+        LANG: C.UTF-8
+        LC_ALL: C.UTF-8
+        SSL_CERT_FILE: /run/current-system/profile/etc/ssl/certs/ca-certificates.crt
+        SSL_CERT_DIR: /run/current-system/profile/etc/ssl/certs
+        CURL_CA_BUNDLE: /run/current-system/profile/etc/ssl/certs/ca-certificates.crt
+        GIT_SSL_CAINFO: /run/current-system/profile/etc/ssl/certs/ca-certificates.crt
+        GIT_CONFIG_COUNT: "1"
+        GIT_CONFIG_KEY_0: safe.directory
+        GIT_CONFIG_VALUE_0: "*"
+    steps:
+      - name: Put the system profile on PATH
+        run: echo "/run/current-system/profile/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v4
+
+      - name: Gates
+        run: bash scripts/ci/gates.sh
