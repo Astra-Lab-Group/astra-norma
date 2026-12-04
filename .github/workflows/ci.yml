@@ -1,8 +1,11 @@
 name: ci
 
-# The pull-request gate. `main` requires a status check named `build`, and this is the
-# workflow that produces it - without this file the requirement can never be satisfied,
-# so every pull request is unmergeable and `git push` to main needs an admin override.
+# The pull-request gate for the code itself.
+#
+# It is named `gates`, not `build`: `docs.yml` already has a job with the id `build`, and
+# two check runs sharing one context name means a red gates job can be reported as
+# satisfied by a green site build - the same masking as a test that skips on failure.
+# The required contexts list carries both names separately.
 #
 # `scripts/ci/gates.sh` is the single definition of what the gate runs; the release
 # workflow calls the same script, so a gate cannot exist here and be missing at release.
@@ -23,8 +26,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: build
+  gates:
+    name: gates
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
