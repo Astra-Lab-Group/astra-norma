@@ -86,6 +86,10 @@ turn.
 
 ## 4. Delivery
 
+`AH` names Astra Harness, the distribution we develop; `DSH` names DeepSeek Harness,
+which it builds on. They share one prompt layer, so this table treats them as a single
+host.
+
 | Host | Mechanism | Automatic |
 |:--|:--|:--:|
 | Hermes | Shell hook on `pre_llm_call` returning `{"context": ...}` | yes |

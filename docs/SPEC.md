@@ -42,8 +42,9 @@ working style on every caller.
 | core | Parsing rules and vocabulary, validation, scope matching, ordering, text rendering | No |
 | adapter | Determining active scopes, delivering the result to the host | Yes |
 
-Two adapters exist in scope: Hermes and AH/DSH. They differ only in this layer;
-the core is shared.
+Two adapters exist in scope: Hermes and Astra Harness (AH) — the distribution we
+develop — and DeepSeek Harness (DSH), which it builds on. They differ only in this
+layer; the core is shared.
 
 **Portability limit.** Whether the same PRINCIPLES set produces identical output
 on two hosts depends on whether both adapters compute the same active set. A

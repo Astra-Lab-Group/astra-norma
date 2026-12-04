@@ -73,6 +73,9 @@ deliver(text) -> void
 
 ## 4. 投递
 
+`AH` 指 Astra Harness——我们正在开发的发行版；`DSH` 指 DeepSeek Harness，是它的上游。
+两者共享同一提示词装配层，因此本表把它们当作同一个宿主。
+
 | 宿主 | 机制 | 是否自动 |
 |:--|:--|:--:|
 | Hermes | `pre_llm_call` 上的 shell hook，返回 `{"context": ...}` | 是 |

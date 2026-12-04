@@ -40,7 +40,8 @@ astra-norma 是一个**按作用域投递规范的层**。
 | core | 规则与词表的解析、校验、作用域匹配、排序、文本拼装 | 否 |
 | adapter | 判定活跃作用域、把结果投递到宿主 | 是 |
 
-已知需要两份 adapter：Hermes、AH/DSH。两者只在这一层不同，核心逻辑共用。
+已知需要两份 adapter：Hermes，以及 Astra Harness（AH，我们正在开发的发行版）
+与其上游 DeepSeek Harness（DSH）。两者只在这一层不同，核心逻辑共用。
 
 **可移植性的边界**：同一份 PRINCIPLES 在两个宿主上是否产生相同输出，取决于
 两个 adapter 是否算出相同的活跃集合。词表一致只保证节点一致，不保证判定一致。
