@@ -33,7 +33,7 @@
 ;; run — add entries a gate actually invokes, not entries that look tidy.
 
 (packages->manifest
- (list (@ (astra packages pnpm) pnpm-11)
+ (list (@ (astra packages pnpm) pnpm-11.28)
        (@ (gnu packages guile) guile-3.0)
        (@ (gnu packages node) node)
        (@ (gnu packages python) python)
