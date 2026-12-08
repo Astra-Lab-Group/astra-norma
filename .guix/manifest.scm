@@ -15,10 +15,12 @@
 ;; version the channel does not carry would mean building it, and the point of
 ;; this file is that nothing here is built from a guess.
 ;;
-;; `pnpm` resolves from `.guix/pnpm.scm` in this repository rather than from a
-;; fleet channel: a GitHub-hosted job cannot reach an internal forge, and the
-;; module would be absent — the failure reads as `Module named (my-pkgs pnpm)
-;; has no public interface`, which names a module rather than a missing host.
+;; `pnpm` resolves from the organisation's channel — `Astra-Lab-Group/astra-guix`,
+;; checked out at the commit `.guix/channel-pin` names by `scripts/ci/fetch-channel.sh`
+;; and read through `-L .guix/channel`. pnpm is what that channel exists to hold: the
+;; first thing a public project of ours needed that upstream Guix does not carry
+;; (`guix package -A ^pnpm` is empty). Keeping the recipe here instead would be a
+;; second copy of it, and the two would drift the moment either moved.
 ;;
 ;; Packages use explicit module qualifiers: a bare name forces the reader to
 ;; know which module exports it. The variable names are what the modules
@@ -31,7 +33,7 @@
 ;; run — add entries a gate actually invokes, not entries that look tidy.
 
 (packages->manifest
- (list (@ (pnpm) pnpm-11)
+ (list (@ (astra packages pnpm) pnpm-11)
        (@ (gnu packages guile) guile-3.0)
        (@ (gnu packages node) node)
        (@ (gnu packages python) python)
