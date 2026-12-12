@@ -47,6 +47,7 @@ astra-norma 不是知识库、不是记忆层、不是技能系统。它只处�
 | 理解匹配怎么工作 | [机制](SPEC.zh.md) |
 | 写一条规则文件 | [格式](FORMAT.zh.md) |
 | 接到一个宿主上 | [接入](INTEGRATION.zh.md) |
+| 嵌进 Eutopia | [组件](EUTOPIA.zh.md) |
 | 知道它不做什么 | [边界](BOUNDARIES.zh.md) |
 
 每页都有英文版本；语言切换行位于每份文档顶部。

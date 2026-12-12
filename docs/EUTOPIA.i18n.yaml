@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for EUTOPIA.md.
+# Per heading section, a hash of the English and Chinese blocks outside
+# fenced code. After editing either side, re-record with:
+#   python3 scripts/verify-pairing.py --write
+/norma-in-eutopia:
+  en: a2b70ce05e25b05d
+  zh: 5fb7327ac4193da0
+/norma-in-eutopia/scope:
+  en: 6d9329c7a7752bcb
+  zh: 80f38335b8d6db5a
+/norma-in-eutopia/what-it-delivers:
+  en: 015c4521625d552e
+  zh: 25f7d755b9baabc0
+/norma-in-eutopia/how-a-scope-is-determined:
+  en: c52938a23e703869
+  zh: a8c1d95b37ea2e54
+/norma-in-eutopia/preconditions-and-postconditions:
+  en: 0ab41898a814ae96
+  zh: ead1218a09b38514
+/norma-in-eutopia/what-this-component-does-not-do:
+  en: 0d84bf29f84b0866
+  zh: 3a7d58f074fa1814
+/norma-in-eutopia/composition:
+  en: 48354ae906c8c6cc
+  zh: 6ee6f9e9cf906706
+/norma-in-eutopia/the-obligation-it-carries:
+  en: 52bde0874740271d
+  zh: 8cce5ef4f92c50b0

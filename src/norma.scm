@@ -18,6 +18,7 @@
             select-principles
             render-principles
             render-for-scopes
+            render-vocabulary
             scope->path
             scope-depth
             prefix-of?
@@ -301,3 +302,19 @@ matched. Every rule appears at most once."
 (define (render-for-scopes rules active)
   "Select and render RULES for ACTIVE. The root scope is always active."
   (render-principles (select-principles rules (cons "all" active))))
+
+(define (render-vocabulary vocabulary)
+  "Render VOCABULARY as text, one line per node. This is what a context is given when
+no scope has been declared: the scaffold of scopes that exist, so a decision about
+where a principle belongs can be made from what is there."
+  (with-output-to-string
+    (lambda ()
+      (for-each
+       (lambda (entry)
+         (let ((path (car entry))
+               (description (cdr entry)))
+           (display path)
+           (display (make-string (max 1 (- 20 (string-length path))) #\space))
+           (display (if (string=? description "") "(no description)" description))
+           (newline)))
+       vocabulary))))

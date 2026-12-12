@@ -205,15 +205,7 @@ skipped instead of failing the load and taking the whole render down with it."
 
 (define (cmd-vocabulary args)
   "One `path  description` line per node, in tree order."
-  (for-each
-   (lambda (entry)
-     (let ((path (car entry))
-           (description (cdr entry)))
-       (display path)
-       (display (string-append (make-string (max 1 (- 20 (string-length path))) #\space)))
-       (display (if (string=? description "") "(no description)" description))
-       (newline)))
-   (load-vocabulary)))
+  (display (render-vocabulary (load-vocabulary))))
 
 (define (cmd-session args)
   (when (null? args) (usage))

@@ -55,6 +55,7 @@ why each side matters.
 | Understand how matching works | [Mechanism](SPEC.md) |
 | Write a rule file | [Format](FORMAT.md) |
 | Connect it to a host | [Integrate](INTEGRATION.md) |
+| Embed it in Eutopia | [Component](EUTOPIA.md) |
 | Know what it does not do | [Boundaries](BOUNDARIES.md) |
 
 Each page has a Chinese counterpart; the language switcher sits at the top of

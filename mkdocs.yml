@@ -40,6 +40,7 @@ nav:
           - Boundaries: BOUNDARIES.md
       - Reference:
           - Format: FORMAT.md
+          - Eutopia component: EUTOPIA.md
       - How-to guides:
           - Integrate: INTEGRATION.md
   - 中文:
@@ -49,6 +50,7 @@ nav:
           - 边界: BOUNDARIES.zh.md
       - 参考:
           - 格式: FORMAT.zh.md
+          - Eutopia 组件: EUTOPIA.zh.md
       - 操作指南:
           - 接入: INTEGRATION.zh.md
 

@@ -43,6 +43,7 @@ test:
 	$(PYTHON) tests/test_hooks.py
 	$(PYTHON) tests/test_layout.py
 	$(PYTHON) tests/test_vocabulary.py
+	$(PYTHON) tests/test_component.py
 	$(PYTHON) tests/test_portability.py
 
 record-pairing:

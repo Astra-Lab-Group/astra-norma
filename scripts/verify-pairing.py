@@ -35,6 +35,7 @@ IN_SCOPE = [
     "docs/FORMAT",
     "docs/INTEGRATION",
     "docs/BOUNDARIES",
+    "docs/EUTOPIA",
 ]
 
 HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
