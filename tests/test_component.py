@@ -119,6 +119,13 @@ def main() -> int:
         case.check("contributions accumulate", "2", count)
         case.excludes("nothing assembles a prompt", "## Prompt", declared + bare)
 
+        # The contract states the split the component depends on: a principle is not a
+        # step, and neither is a fact. The split runs where the reading mechanism changes.
+        contract = " ".join((ROOT / "docs" / "EUTOPIA.md").read_text().lower().split())
+        case.contains("the contract says a principle is not a step",
+                      "a principle is not a step", contract)
+        case.contains("the contract says neither is a fact", "neither is a fact", contract)
+
         print(f"{case.passed + case.failed} checks, {case.failed} failure(s)")
         return 0 if case.failed == 0 else 1
     finally:
