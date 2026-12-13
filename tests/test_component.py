@@ -52,6 +52,16 @@ def guile(code: str) -> subprocess.CompletedProcess:
     )
 
 
+def norma(*args: str, env: dict | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["guile", "--no-auto-compile", "-L", str(ROOT / "src"), str(ROOT / "bin" / "norma"), *args],
+        cwd=ROOT,
+        env={**os.environ, "GUILE_AUTO_COMPILE": "0", **(env or {})},
+        capture_output=True,
+        text=True,
+    )
+
+
 class Case:
     def __init__(self) -> None:
         self.passed = 0
@@ -174,6 +184,16 @@ def main() -> int:
         case.contains("the early section carries the root's principle", "Root principle.", lang[0][2])
         case.excludes("the early section carries no scoped principle", "Language principle.", lang[0][2])
         case.contains("the tail section carries the scoped principle", "Language principle.", lang[1][2])
+
+        # A principle naming a scope the vocabulary does not have is refused, and the check
+        # exits non-zero: a check that reports an error and exits zero gates nothing.
+        bad = tmp / "bad"
+        bad.mkdir()
+        (bad / "bad-scope.md").write_text(
+            "---\nscopes:\n  - all/dev/does-not-exist\nid: probe.bad-scope\nlevel: must\n---\n\nBad.\n")
+        refused = norma("check", str(bad), env={"NORMA_SCOPES": str(vocabulary)})
+        case.check("a principle outside the vocabulary is refused", 1, refused.returncode)
+        case.contains("the refusal names the scope", "does-not-exist", refused.stderr)
 
         # The contract states the split the component depends on: a principle is not a
         # step, and neither is a fact. The split runs where the reading mechanism changes.
