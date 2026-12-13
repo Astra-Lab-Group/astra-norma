@@ -18,9 +18,14 @@
 ;;; the turn, after everything it could invalidate.
 
 (define-module (eutopia norma)
+  #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
+  #:use-module (ice-9 ftw)
   #:use-module (norma)
-  #:export (norma-sections norma-turn-text norma-contribute norma-contributed))
+  #:use-module (session)
+  #:export (component-provides component-version
+            norma-service norma-effect-body norma-load
+            norma-sections norma-turn-text norma-contribute norma-contributed))
 
 ;;; A position in the assembler's ordering: a lower position appears earlier. The root's
 ;;; principles are the only part stable enough to be worth placing.
@@ -29,19 +34,98 @@
 (define (norma-sections rules vocabulary scopes)
   "What belongs in the prompt, as sections: (name position text) each. With no declaration
 the vocabulary tree is contributed instead. Nothing here changes while the session runs."
-  (if (null? scopes)
-      (list (list 'norma-vocabulary %principles-position
-                  (render-vocabulary vocabulary)))
-      (list (list 'norma-principles %principles-position
-                  (render-principles (select-principles rules '("all")))))))
+  (cond
+   ((not vocabulary) '())
+   ((null? scopes)
+    (list (list 'norma-vocabulary %principles-position (render-vocabulary vocabulary))))
+   (else
+    (list (list 'norma-principles %principles-position
+                (render-principles (select-principles rules '("all"))))))))
 
 (define (norma-turn-text rules scopes)
   "What belongs in the current turn: the principles the declared scopes select. It goes after
 the messages, because it changes when the declaration does, and anything placed before it
 would be re-read with it."
-  (if (null? scopes)
+  (if (or (null? scopes) (null? rules))
       ""
       (render-principles (select-principles rules scopes))))
+
+;;; A file is accepted whole or refused whole: one that fails its check stops the load, so a
+;;; deployment learns a principle is wrong rather than running with the ones that parsed.
+(define (markdown-files directory)
+  (if (not (file-exists? directory))
+      '()
+      (let loop ((pending (list directory)) (found '()))
+        (if (null? pending)
+            (reverse found)
+            (let* ((current (car pending))
+                   (entries (catch #t (lambda () (scandir current)) (lambda _ '())))
+                   (paths (map (lambda (name) (string-append current "/" name))
+                               (filter (lambda (name) (not (member name '("." ".."))))
+                                       entries))))
+              (loop (append (cdr pending) (filter (lambda (p) (file-directory? p)) paths))
+                    (append (reverse (filter (lambda (p)
+                                               (and (file-regular? p)
+                                                    (string-suffix? ".md" p)))
+                                             paths))
+                            found)))))))
+
+(define (norma-load directory vocabulary)
+  "Read and check every principle under DIRECTORY."
+  (let* ((rules (map read-principle (markdown-files directory)))
+         (depth-table '()))
+    (for-each (lambda (rule)
+                (let ((failures (car (check-principle rule vocabulary depth-table))))
+                  (unless (null? failures)
+                    (error "norma: a principle failed its check"
+                           (assq-ref rule 'path) failures))))
+              rules)
+    rules))
+
+;;; ---------------------------------------------------------------------------
+;;; The component
+;;; ---------------------------------------------------------------------------
+
+(define (norma-service rules vocabulary)
+  "What a consumer of this component may call. The scopes are passed per call: a declaration
+can change between turns, and the turn text follows it."
+  (list 'service
+        (cons 'sections (lambda (scopes) (norma-sections rules vocabulary scopes)))
+        (cons 'turn (lambda (scopes) (norma-turn-text rules scopes)))
+        (cons 'scopes
+              (lambda (session-id)
+                (get-scopes (session-path (if (symbol? session-id)
+                                              (symbol->string session-id)
+                                              session-id)))))))
+
+(define (field fields key)
+  (let ((pair (and (list? fields) (assq key fields))))
+    (and pair (cadr pair))))
+
+;;; The context is reached by name, not by import: this module is loaded into a harness that
+;;; already carries cordis, and a compile-time import would make every repository that tests
+;;; norma carry the harness too.
+(define (provide-into-context! ctx key value)
+  (let ((module (resolve-module '(eutopia cordis) #:ensure #f)))
+    (unless module
+      (error "norma: no (eutopia cordis) to provide into"))
+    ((module-ref module 'ctx-provide) ctx key value)))
+
+(define (norma-effect-body ctx config)
+  "The component's effect body. The principles are read once: re-reading them per turn would
+change the prompt for a reason the model cannot see, and a prompt that changes is a prefix a
+cache cannot match. A deployment that names neither path carries no principle layer."
+  (let* ((vocabulary-path (or (field config 'vocabulary) (getenv "NORMA_SCOPES")))
+         (directory (or (field config 'principles) (getenv "NORMA_PRINCIPLES")))
+         (vocabulary (and vocabulary-path (file-exists? vocabulary-path)
+                          (read-vocabulary vocabulary-path)))
+         (rules (and vocabulary directory (norma-load directory vocabulary))))
+    (provide-into-context! ctx 'eutopia-norma (norma-service rules vocabulary))
+    (list 'provided 'eutopia-norma)))
+
+;;; ---------------------------------------------------------------------------
+;;; The contract, as the assembler reads it
+;;; ---------------------------------------------------------------------------
 
 (define *contributed* '())
 
@@ -58,3 +142,6 @@ back rather than placing it. A caller that places it asks `norma-sections` for t
 (define (norma-contributed)
   "What has been contributed, so the assembler can read it."
   (reverse *contributed*))
+
+(define (component-provides) '(eutopia-norma))
+(define (component-version) "0.1.0")
