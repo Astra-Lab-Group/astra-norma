@@ -52,6 +52,13 @@ would be re-read with it."
 
 ;;; A file is accepted whole or refused whole: one that fails its check stops the load, so a
 ;;; deployment learns a principle is wrong rather than running with the ones that parsed.
+;;; `file-is-directory?` exists in this Guile and `file-is-regular?` does not, so the other
+;;; half of the pair is asked of `stat` instead of guessed at.
+(define (regular-file? path)
+  (catch #t
+    (lambda () (eq? (stat:type (stat path)) 'regular))
+    (lambda (key . args) #f)))
+
 (define (markdown-files directory)
   (if (not (file-exists? directory))
       '()
@@ -63,9 +70,9 @@ would be re-read with it."
                    (paths (map (lambda (name) (string-append current "/" name))
                                (filter (lambda (name) (not (member name '("." ".."))))
                                        entries))))
-              (loop (append (cdr pending) (filter (lambda (p) (file-directory? p)) paths))
+              (loop (append (cdr pending) (filter (lambda (p) (file-is-directory? p)) paths))
                     (append (reverse (filter (lambda (p)
-                                               (and (file-regular? p)
+                                               (and (regular-file? p)
                                                     (string-suffix? ".md" p)))
                                              paths))
                             found)))))))
