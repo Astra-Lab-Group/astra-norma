@@ -43,12 +43,16 @@ the vocabulary tree is contributed instead. Nothing here changes while the sessi
                 (render-principles (select-principles rules '("all"))))))))
 
 (define (norma-turn-text rules scopes)
-  "What belongs in the current turn: the principles the declared scopes select. It goes after
-the messages, because it changes when the declaration does, and anything placed before it
-would be re-read with it."
+  "What belongs in the current turn: the principles the declared scopes select, without the
+root's. The root is always active, so it is in the prompt already; sending it again would pay
+for the same text on every turn."
   (if (or (null? scopes) (null? rules))
       ""
-      (render-principles (select-principles rules scopes))))
+      (let ((selected (select-principles rules scopes)))
+        (if (null? selected)
+            ""
+            (render-principles
+             (filter (lambda (pair) (not (string=? (car pair) "all"))) selected))))))
 
 ;;; A file is accepted whole or refused whole: one that fails its check stops the load, so a
 ;;; deployment learns a principle is wrong rather than running with the ones that parsed.
