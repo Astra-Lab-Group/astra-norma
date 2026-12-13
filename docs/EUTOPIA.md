@@ -56,20 +56,20 @@ exists.
 
 ## Where the contribution goes
 
-**The contribution is two sections, placed apart, because a prompt cache is a prefix.**
+**The contribution is two parts, and where each goes is the point.**
 
 A scope is not stable for a session: the model restates its scopes as the work moves, and
-every restatement changes what they select. Text that changes every turn cannot be cached,
-so what matters is that it does not invalidate the text before it.
+every restatement changes what they select. A prompt cache matches a prefix, and that prefix
+runs from the prompt's first token through every message that came before. Text that changes
+mid-session therefore cannot sit in the prompt at all: changing it would make everything
+after it — the whole conversation — a different prefix.
 
-| Section | Position | Holds | Changes when |
-|:--|--:|:--|:--|
-| `norma-principles` | early | the root's principles, or the vocabulary tree when nothing is declared (`norma-vocabulary`) | a principle changes |
-| `norma-scopes` | last | the principles the declared scopes select | the declaration changes |
+| Part | Goes | Holds | Changes when |
+|:--|:--|:--|:--|
+| `norma-principles` | the prompt, early | the root's principles, or the vocabulary tree when nothing is declared (`norma-vocabulary`) | a principle changes |
+| `norma-turn-text` | the current turn, after the messages | the principles the declared scopes select | the declaration changes |
 
-The assembler's positions are the only ordering that matters: a lower position appears
-earlier, and a cache compares bytes from the start. Placing the changing part last means a
-restated scope rewrites the tail and leaves the cached part untouched.
+A restated scope rewrites the turn and leaves every cached byte before it untouched.
 
 ## What this component does not do
 

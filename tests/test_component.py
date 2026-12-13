@@ -129,8 +129,9 @@ def main() -> int:
         case.check("contributions accumulate", "2", count)
         case.excludes("nothing assembles a prompt", "## Prompt", declared + bare)
 
-        # The contribution is two sections placed apart, because a prompt cache is a prefix.
-        # A declaration that moves must rewrite the tail and leave the cached part alone.
+        # The contribution is two parts, and where each goes is the point: a prompt cache
+        # matches a prefix that runs through every earlier message, so text that changes
+        # mid-session belongs after them, not in the prompt.
         sections_program = f"""\
 (use-modules (eutopia norma) (norma))
 (define rules (list (read-principle "{rules}/root.md")
@@ -142,7 +143,10 @@ def main() -> int:
               (display (car section)) (display "|") (display (cadr section)) (newline)
               (display (caddr section)) (newline)
               (display "--") (newline))
-            (norma-sections rules vocabulary scopes)))
+            (norma-sections rules vocabulary scopes))
+  (display "==turn-") (display label) (display "==") (newline)
+  (display (norma-turn-text rules scopes)) (newline)
+  (display "==end==") (newline))
 (show "lang" '("all/dev/lang"))
 (show "git" '("all/dev/git"))
 (show "none" '())
@@ -153,16 +157,18 @@ def main() -> int:
             case.check("the sections run", 0, sections_run.returncode)
             return 1
 
-        def sections_of(label: str) -> list[tuple[str, str, str]]:
-            marker = f"==sections-{label}==\n"
+        def block_of(kind: str, label: str) -> str:
+            marker = f"=={kind}-{label}==\n"
             start = sections_run.stdout.find(marker)
             if start < 0:
-                return []
+                return ""
             start += len(marker)
-            end = sections_run.stdout.find("==sections-", start)
-            body = sections_run.stdout[start:end if end >= 0 else len(sections_run.stdout)]
+            end = sections_run.stdout.find("==", start)
+            return sections_run.stdout[start:end if end >= 0 else len(sections_run.stdout)]
+
+        def sections_of(label: str) -> list[tuple[str, str, str]]:
             found = []
-            for block in body.split("--\n"):
+            for block in block_of("sections", label).split("--\n"):
                 lines = block.split("\n")
                 if not lines or "|" not in lines[0]:
                     continue
@@ -171,19 +177,22 @@ def main() -> int:
             return found
 
         lang, git, none = sections_of("lang"), sections_of("git"), sections_of("none")
+        turn_lang = block_of("turn", "lang").strip()
+        turn_git = block_of("turn", "git").strip()
 
-        case.check("a declaration contributes two sections", ["norma-principles", "norma-scopes"],
-                   [name for name, _, _ in lang])
-        case.check("the root's principles come early", ["20", "90"],
+        case.check("the prompt carries the root's principles alone",
+                   ["norma-principles"], [name for name, _, _ in lang])
+        case.check("the root's principles come early", ["20"],
                    [position for _, position, _ in lang])
-        case.check("no declaration contributes the vocabulary alone", ["norma-vocabulary"],
-                   [name for name, _, _ in none])
-        case.check("the cached section is the same when the declaration moves",
+        case.check("no declaration contributes the vocabulary to the prompt",
+                   ["norma-vocabulary"], [name for name, _, _ in none])
+        case.check("the prompt is the same when the declaration moves",
                    lang[0][2], git[0][2])
-        case.check("the tail section follows the declaration", True, lang[1][2] != git[1][2])
-        case.contains("the early section carries the root's principle", "Root principle.", lang[0][2])
-        case.excludes("the early section carries no scoped principle", "Language principle.", lang[0][2])
-        case.contains("the tail section carries the scoped principle", "Language principle.", lang[1][2])
+        case.check("the turn follows the declaration", True, turn_lang != turn_git)
+        case.contains("the prompt carries the root's principle", "Root principle.", lang[0][2])
+        case.excludes("the prompt carries no scoped principle", "Language principle.", lang[0][2])
+        case.contains("the turn carries the scoped principle", "Language principle.", turn_lang)
+        case.check("with no declaration the turn is empty", "", block_of("turn", "none").strip())
 
         # A principle naming a scope the vocabulary does not have is refused, and the check
         # exits non-zero: a check that reports an error and exits zero gates nothing.
