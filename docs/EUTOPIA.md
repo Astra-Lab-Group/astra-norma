@@ -54,6 +54,23 @@ exists.
 | The root | Always active: an empty active set yields everything beneath it |
 | A declaration arrives | It replaces the earlier one, not merges with it |
 
+## Where the contribution goes
+
+**The contribution is two sections, placed apart, because a prompt cache is a prefix.**
+
+A scope is not stable for a session: the model restates its scopes as the work moves, and
+every restatement changes what they select. Text that changes every turn cannot be cached,
+so what matters is that it does not invalidate the text before it.
+
+| Section | Position | Holds | Changes when |
+|:--|--:|:--|:--|
+| `norma-principles` | early | the root's principles, or the vocabulary tree when nothing is declared (`norma-vocabulary`) | a principle changes |
+| `norma-scopes` | last | the principles the declared scopes select | the declaration changes |
+
+The assembler's positions are the only ordering that matters: a lower position appears
+earlier, and a cache compares bytes from the start. Placing the changing part last means a
+restated scope rewrites the tail and leaves the cached part untouched.
+
 ## What this component does not do
 
 It does not assemble a prompt. It adds to the context; the assembler reads from it.
