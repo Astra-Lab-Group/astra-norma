@@ -136,14 +136,14 @@ A machine running several agents benefits from one rule set, so the recommended
 location for the first two is a shared directory outside any one deployment:
 
 ```
-~/.agents/norma/
+~/.agents/astra-norma/
 ├── scope/
 └── principle/
 ```
 
 The default is the plugin data root, so a deployment works without configuring
-anything. Pointing `NORMA_DIR` at `~/.agents/norma` is an explicit choice to
-share, and that choice is never made implicitly — one agent's edit must not
+anything. Pointing `NORMA_DIR` at `~/.agents/astra-norma` is an explicit choice
+to share, and that choice is never made implicitly — one agent's edit must not
 silently change another's rules.
 
 `sessions/` is never shared: it is bound to one host and one session id.
