@@ -199,7 +199,7 @@ back rather than placing it. A caller that places it asks `norma-sections` for t
   (reverse *contributed*))
 
 (define (component-provides) '(eutopia-norma))
-(define (component-version) "0.1.0")
+(define (component-version) "0.1.1")
 
 (define (component-config)
   "What this component's configuration fields are (configuration.md §What a field accepts).
