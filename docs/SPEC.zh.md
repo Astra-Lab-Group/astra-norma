@@ -116,7 +116,7 @@ Injection condition: scope ⊑ (active ∪ {all})
 - 默认路径：当前智能体 profile 目录内
   - 根 profile（如 Hermes）→ `~/.hermes/norma/`
   - 独立 profile 目录的智能体方案 → 该 profile 目录下的 `norma/`
-- **推荐**共享路径：`~/.agents/norma/`，让多个智能体共用同一套规则
+- **推荐**共享路径：`~/.agents/astra-norma/`，让多个智能体共用同一套规则
 - 环境变量可改写默认值，优先级高于默认路径
 - 多路径时按声明顺序拼接，按 `realpath` 去重（避免符号链接导致同一文件注入两次）
 - 默认路径不存在时静默跳过，不报错

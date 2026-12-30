@@ -130,8 +130,8 @@ structure, while `scopes:` carries path strings.
 - Default location: inside the current agent profile directory.
   - Root profile (such as Hermes) → `~/.hermes/norma/`
   - Agents with separate profile directories → `norma/` inside that profile
-- **Recommended** shared location: `~/.agents/norma/`, letting several agents
-  share one rule set.
+- **Recommended** shared location: `~/.agents/astra-norma/`, letting several
+  agents share one rule set.
 - An environment variable overrides the default and takes precedence.
 - With multiple paths, they concatenate in declared order and deduplicate by
   `realpath`, so a symlink cannot inject the same file twice.

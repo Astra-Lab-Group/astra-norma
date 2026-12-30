@@ -23,7 +23,7 @@ ROOT_RULE = """\
 ---
 scopes:
   - all
-id: test.root
+id: all.root
 level: must
 ---
 
@@ -34,7 +34,7 @@ LANG_RULE = """\
 ---
 scopes:
   - all/dev/lang
-id: test.lang
+id: lang.lang
 level: must
 ---
 
@@ -210,6 +210,76 @@ def main() -> int:
         case.contains("the contract says a principle is not a step",
                       "a principle is not a step", contract)
         case.contains("the contract says neither is a fact", "neither is a fact", contract)
+
+        # A directory under the principles root may hold a README explaining how it is
+        # organised. A file is a rule because it declares one, not because it ends in .md:
+        # the loader read every markdown file and aborted the whole load on a README
+        # (`scopes: missing or empty`), where the CLI's own loader already filtered by
+        # frontmatter.
+        (rules / "README.md").write_text("# How these principles are organised\n\nNot a rule.\n")
+        readme_run = guile(f"""\
+(use-modules (eutopia norma) (norma))
+(define vocabulary (read-vocabulary-file "{vocabulary}"))
+(define rules (norma-load "{rules}" vocabulary))
+(display "==count==") (newline)
+(display (length rules)) (newline)
+""")
+        if readme_run.returncode != 0:
+            print(readme_run.stderr, file=sys.stderr)
+            case.check("a README beside the principles is skipped", 0, readme_run.returncode)
+        else:
+            _, _, tail = readme_run.stdout.partition("==count==\n")
+            case.check("a README beside the principles is skipped", "2", tail.strip())
+
+        # SPEC.md §Vocabulary: a deployment layers its own scopes over the master file as
+        # SCOPES.local.scm beside it. Reading the master alone silently dropped every scope
+        # the deployment added.
+        (tmp / "SCOPES.local.scm").write_text('(localonly "a scope this deployment adds")\n')
+        merged_vocabulary = tmp / "SCOPES.scm"
+        merged_vocabulary.write_text(vocabulary.read_text())
+        overlay_run = guile(f"""\
+(use-modules (eutopia norma) (norma))
+(define vocabulary (read-vocabulary-file "{vocabulary}"))
+(define merged ((module-ref (resolve-module '(eutopia norma)) 'read-vocabulary-with-overlay)
+                "{merged_vocabulary}"))
+(display "==master==") (newline)
+(display (length vocabulary)) (newline)
+(display "==merged==") (newline)
+(display (length merged)) (newline)
+(display "==has-local==") (newline)
+(display (if (assoc "localonly" merged) "yes" "no")) (newline)
+""")
+        if overlay_run.returncode != 0:
+            print(overlay_run.stderr, file=sys.stderr)
+            case.check("a local vocabulary overlay is merged", 0, overlay_run.returncode)
+        else:
+            def value_of(name: str) -> str:
+                marker = f"=={name}==\n"
+                start = overlay_run.stdout.find(marker)
+                if start < 0:
+                    return ""
+                start += len(marker)
+                return overlay_run.stdout[start:].split("\n", 1)[0]
+            case.check("a local vocabulary overlay is merged",
+                       str(int(value_of("master")) + 1), value_of("merged"))
+            case.check("the overlay's scope is in the merged vocabulary", "yes",
+                       value_of("has-local"))
+
+        # A settings surface draws a control from a component's declared configuration
+        # fields (configuration.md §What a field accepts). Without component-config the
+        # component's two fields were invisible to one.
+        schema_run = guile(f"""\
+(use-modules (eutopia norma))
+(display "==fields==") (newline)
+(display (map car (component-config))) (newline)
+""")
+        if schema_run.returncode != 0:
+            print(schema_run.stderr, file=sys.stderr)
+            case.check("the component declares its configuration fields", 0, schema_run.returncode)
+        else:
+            _, _, tail = schema_run.stdout.partition("==fields==\n")
+            case.contains("the component declares its configuration fields", "vocabulary", tail)
+            case.contains("the component declares its principles directory", "principles", tail)
 
         print(f"{case.passed + case.failed} checks, {case.failed} failure(s)")
         return 0 if case.failed == 0 else 1

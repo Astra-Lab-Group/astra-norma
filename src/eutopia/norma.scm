@@ -21,9 +21,10 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:use-module (ice-9 ftw)
+  #:use-module (ice-9 textual-ports)
   #:use-module (norma)
   #:use-module (session)
-  #:export (component-provides component-version
+  #:export (component-provides component-version component-config
             norma-service norma-effect-body norma-load
             norma-sections norma-turn-text norma-contribute norma-contributed))
 
@@ -81,9 +82,27 @@ for the same text on every turn."
                                              paths))
                             found)))))))
 
+(define (has-frontmatter? path)
+  "Whether PATH starts with a frontmatter block.
+
+   A directory under the principles root may hold a README explaining how it is organised.
+   A file is a rule because it declares one, not because it ends in `.md`: the CLI's own
+   loader already filters by frontmatter, and a component that read every markdown file
+   aborted the whole load on a README (`scopes: missing or empty`)."
+  (catch #t
+    (lambda ()
+      (let* ((text (call-with-input-file path get-string-all))
+             (first (car (string-split text #\newline))))
+        (string=? (string-trim-right first) "---")))
+    (lambda (key . args) #f)))
+
+(define (principle-files directory)
+  "The markdown files under DIRECTORY that are rules: those that carry frontmatter."
+  (filter has-frontmatter? (markdown-files directory)))
+
 (define (norma-load directory vocabulary)
   "Read and check every principle under DIRECTORY."
-  (let* ((rules (map read-principle (markdown-files directory)))
+  (let* ((rules (map read-principle (principle-files directory)))
          (depth-table '()))
     (for-each (lambda (rule)
                 (let ((failures (car (check-principle rule vocabulary depth-table))))
@@ -92,6 +111,31 @@ for the same text on every turn."
                            (assq-ref rule 'path) failures))))
               rules)
     rules))
+
+;;; ---------------------------------------------------------------------------
+;;; Vocabulary: the master file and a deployment's overlay
+;;; ---------------------------------------------------------------------------
+
+(define (local-vocabulary-path vocabulary-path)
+  "The deployment's overlay beside the master vocabulary: `SCOPES.local.scm` in the same
+   directory. SPEC.md §Vocabulary says a deployment layers its own scopes over the master
+   file; a vocabulary read without the overlay silently drops every scope the deployment
+   added."
+  (let* ((dir (dirname vocabulary-path))
+         (local (string-append dir "/SCOPES.local.scm")))
+    (and (file-exists? local) local)))
+
+(define (read-vocabulary-with-overlay vocabulary-path)
+  "Read the master vocabulary at VOCABULARY-PATH, merging `SCOPES.local.scm` over it when
+   one sits beside it. Answers the merged alist."
+  (let ((master (read-vocabulary vocabulary-path))
+        (local-path (local-vocabulary-path vocabulary-path)))
+    (if (not local-path)
+        master
+        (call-with-values
+            (lambda ()
+              (merge-vocabularies master (read-vocabulary-file local-path)))
+          (lambda (merged overrides) merged)))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; The component
@@ -129,7 +173,7 @@ cache cannot match. A deployment that names neither path carries no principle la
   (let* ((vocabulary-path (or (field config 'vocabulary) (getenv "NORMA_SCOPES")))
          (directory (or (field config 'principles) (getenv "NORMA_PRINCIPLES")))
          (vocabulary (and vocabulary-path (file-exists? vocabulary-path)
-                          (read-vocabulary vocabulary-path)))
+                          (read-vocabulary-with-overlay vocabulary-path)))
          (rules (and vocabulary directory (norma-load directory vocabulary))))
     (provide-into-context! ctx 'eutopia-norma (norma-service rules vocabulary))
     (list 'provided 'eutopia-norma)))
@@ -156,3 +200,12 @@ back rather than placing it. A caller that places it asks `norma-sections` for t
 
 (define (component-provides) '(eutopia-norma))
 (define (component-version) "0.1.0")
+
+(define (component-config)
+  "What this component's configuration fields are (configuration.md §What a field accepts).
+
+   `vocabulary` is the path to the deployment's SCOPES file and `principles` the directory
+   its principles live in. Both are declared here because a settings surface draws a
+   control from the declaration, and without it the fields were invisible to one."
+  '((vocabulary ((type text)))
+    (principles ((type text)))))
