@@ -64,14 +64,18 @@ interface PluginContext {
 export const name = 'astra-norma'
 
 /**
- * The one registry this plugin contributes to.
+ * Services this plugin reads.
+ *
+ * `agents` is required, not optional: the plugin iterates `ctx.agents.list()`
+ * at mount and installs a prompt section per agent. Without it in `inject` the
+ * property access throws `cannot get property "agents" without inject` and the
+ * whole row fails to load.
  *
  * State does not go through `storageDomain`: the record is written by the CLI,
  * which is the only writer, and the host's storage API is not reachable from a
- * subprocess. Declaring a dependency the plugin never uses would make the host
- * wait for a service this adapter does not touch.
+ * subprocess.
  */
-export const inject = ['systemPrompt']
+export const inject = ['systemPrompt', 'agents']
 
 /** Section name; a duplicate registration in the same scope throws, so it is unique. */
 const SECTION = 'norma:principles'
